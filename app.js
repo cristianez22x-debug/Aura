@@ -135,6 +135,8 @@ const DEMO_SUBS = `[Ella] Las luces se apagan, el silencio me envuelve,
 $("demoBtn").addEventListener("click", () => {
   fillForm(DEMO);
   $("subsInput").value = DEMO_SUBS;
+  $("thumbHook").value = "ROMPO EL HIELO";
+  drawThumb();
   render(buildPlan({ ...DEMO }));
 });
 
@@ -352,6 +354,117 @@ $("dlSrt").addEventListener("click", () => {
 $("dlAss").addEventListener("click", () => {
   if (generatedSubs) download("subtitulos-estilos.ass", buildAss(generatedSubs, $("title").value.trim()), "text/plain");
 });
+
+// --- Generador de portada 1280×720 ---
+let thumbImg = null;
+
+$("thumbImage").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => { thumbImg = img; drawThumb(); };
+  img.src = URL.createObjectURL(file);
+});
+
+function wrapTitle(ctx, title, maxWidth) {
+  const words = title.toUpperCase().split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = "";
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = w; }
+    else line = test;
+  }
+  if (line) lines.push(line);
+  return lines.slice(0, 3);
+}
+
+function drawThumb() {
+  const canvas = $("thumbCanvas");
+  const ctx = canvas.getContext("2d");
+  const W = 1280, H = 720;
+  const accent = $("thumbAccent").value || "#ffc95c";
+  const side = $("thumbSide").value;
+  const title = ($("title").value.trim() || "Tu tema").toUpperCase();
+  const hook = $("thumbHook").value.trim().toUpperCase();
+
+  if (thumbImg) {
+    const scale = Math.max(W / thumbImg.width, H / thumbImg.height);
+    const w = thumbImg.width * scale, h = thumbImg.height * scale;
+    ctx.drawImage(thumbImg, (W - w) / 2, (H - h) / 2, w, h);
+  } else {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, "#0a1a33"); g.addColorStop(0.55, "#123a63"); g.addColorStop(1, "#3a2408");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W * 0.78, H * 0.2, 40, W * 0.78, H * 0.2, 520);
+    glow.addColorStop(0, "rgba(255,201,92,.55)"); glow.addColorStop(1, "rgba(255,201,92,0)");
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  }
+
+  // Degradado oscuro del lado del título
+  const shade = ctx.createLinearGradient(side === "right" ? W * 0.35 : W * 0.65, 0, side === "right" ? W : 0, 0);
+  shade.addColorStop(0, "rgba(2,8,18,0)"); shade.addColorStop(1, "rgba(2,8,18,.78)");
+  ctx.fillStyle = shade; ctx.fillRect(0, 0, W, H);
+  const bottom = ctx.createLinearGradient(0, H * 0.5, 0, H);
+  bottom.addColorStop(0, "rgba(2,8,18,0)"); bottom.addColorStop(1, "rgba(2,8,18,.55)");
+  ctx.fillStyle = bottom; ctx.fillRect(0, 0, W, H);
+
+  const margin = 56;
+  const maxWidth = 640;
+  let fontSize = 104;
+  ctx.font = `bold ${fontSize}px Georgia, serif`;
+  let lines = wrapTitle(ctx, title, maxWidth);
+  while (lines.some((l) => ctx.measureText(l).width > maxWidth) && fontSize > 48) {
+    fontSize -= 6;
+    ctx.font = `bold ${fontSize}px Georgia, serif`;
+    lines = wrapTitle(ctx, title, maxWidth);
+  }
+  const lineH = fontSize * 1.08;
+  const blockH = lines.length * lineH + (hook ? 84 : 30);
+  let y = H - margin - blockH + fontSize * 0.85;
+  ctx.textBaseline = "alphabetic";
+  ctx.shadowColor = "rgba(0,0,0,.85)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
+
+  lines.forEach((line, li) => {
+    const isLast = li === lines.length - 1;
+    const words = line.split(" ");
+    const lastWord = words.pop();
+    const rest = words.join(" ");
+    const restW = rest ? ctx.measureText(rest + " ").width : 0;
+    const lastW = ctx.measureText(lastWord).width;
+    let x = side === "right" ? W - margin - restW - lastW : margin;
+    ctx.fillStyle = "#f2f7ff";
+    if (rest) { ctx.fillText(rest + " ", x, y); x += restW; }
+    ctx.fillStyle = isLast ? accent : "#f2f7ff";
+    ctx.fillText(lastWord, x, y);
+    y += lineH;
+  });
+
+  // Línea acento + gancho industrial
+  const ruleW = 430;
+  const ruleX = side === "right" ? W - margin - ruleW : margin;
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.fillStyle = accent;
+  ctx.fillRect(ruleX, y - fontSize * 0.55, ruleW, 6);
+  if (hook) {
+    ctx.font = "700 40px Arial, sans-serif";
+    try { ctx.letterSpacing = "8px"; } catch (_) {}
+    ctx.fillStyle = "#ffe9b8";
+    const hookW = ctx.measureText(hook).width;
+    ctx.fillText(hook, side === "right" ? W - margin - hookW : margin, y + 22);
+    try { ctx.letterSpacing = "0px"; } catch (_) {}
+  }
+}
+
+$("drawThumb").addEventListener("click", drawThumb);
+$("dlThumb").addEventListener("click", () => {
+  drawThumb();
+  const a = document.createElement("a");
+  a.href = $("thumbCanvas").toDataURL("image/jpeg", 0.92);
+  a.download = "portada-youtube-1280x720.jpg";
+  a.click();
+});
+drawThumb();
 
 const savedProject = localStorage.getItem("aura-project");
 if (savedProject) {

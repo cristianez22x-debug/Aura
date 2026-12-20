@@ -104,6 +104,32 @@
       </div>
       <pre id="subsPreview" hidden></pre>
     </section>
+    <section class="card" id="thumbCard">
+      <h2>6 · Portada de YouTube 1280×720</h2>
+      <p class="note">Subí una imagen del videoclip (o usá el fondo degradado), elegí el texto gancho y descargá la portada lista para YouTube. La última palabra del título va en color acento, como el <strong>ICE</strong> dorado.</p>
+      <div class="grid">
+        <label>Imagen de fondo
+          <input id="thumbImage" type="file" accept="image/*">
+        </label>
+        <label>Texto gancho
+          <input id="thumbHook" placeholder="ROMPO EL HIELO">
+        </label>
+        <label>Color acento
+          <input id="thumbAccent" type="color" value="#ffc95c">
+        </label>
+        <label>Posición del título
+          <select id="thumbSide">
+            <option value="right">Derecha</option>
+            <option value="left">Izquierda</option>
+          </select>
+        </label>
+      </div>
+      <canvas id="thumbCanvas" width="1280" height="720"></canvas>
+      <div class="hero-actions">
+        <button id="drawThumb" class="btn gold" type="button">Generar portada</button>
+        <button id="dlThumb" class="btn ghost" type="button">Descargar JPG</button>
+      </div>
+    </section>
   </main>
 
   <footer>
