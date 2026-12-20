@@ -1,0 +1,168 @@
+const $ = (id) => document.getElementById(id);
+const fields = ["title", "artist", "genre", "duration", "metaphor", "style", "lyrics"];
+let current = null;
+
+const DEMO = {
+  title: "Beneath the Ice",
+  artist: "",
+  genre: "Dark pop gótico industrial, dúo femenino/masculino",
+  duration: 244,
+  metaphor: "Una mujer atrapada bajo un lago congelado; una sombra masculina la quiere mantener abajo y ella rompe el hielo al amanecer",
+  style: "Cinematográfico 16:9, azul profundo desaturado que pasa al dorado/rosa del amanecer, protagonista de pelo largo castaño oscuro y suéter crema",
+  lyrics: "Intro: piano y cuerdas, ella suspendida bajo el hielo.\nVerso: las luces se apagan, el departamento frío y el espejo empañado.\nEstribillo: estoy bajo el hielo, puedo ver la luz.\nDuelo: él dice quédate bajo el hielo, ella responde voy a romper el hielo.\nPuente: una grieta, un rayo de luz y una mano que entra.\nFinal: rompe la superficie al amanecer. Sigo aquí."
+};
+
+const SECTIONS = [
+  { name: "Intro — El mundo", ratio: 0.15, shot: "Plano de apertura que presenta la metáfora visual y al personaje en su punto más bajo. Cámara lenta, sin diálogo." },
+  { name: "Verso — La herida", ratio: 0.20, shot: "El contraste íntimo: el espacio cotidiano frío, los recuerdos y lo que se perdió. Primeros planos y detalles." },
+  { name: "Estribillo — El conflicto", ratio: 0.20, shot: "La emoción central en su forma más visual. El personaje intenta salir y la fuerza que lo retiene aparece." },
+  { name: "Duelo / Puente — El quiebre", ratio: 0.25, shot: "Confrontación y punto de giro: una grieta, una luz, una decisión. La escena más memorable del video." },
+  { name: "Final — La salida", ratio: 0.20, shot: "Resolución luminosa: el personaje emerge cambiado. Pull-back amplio y tarjeta final con el título." }
+];
+
+const CHECKS = [
+  "Aprobar el look: keyframes de apertura, conflicto y final",
+  "Generar las escenas del storyboard",
+  "Montar el videoclip completo sobre el tema",
+  "Subtítulos en el idioma de tu audiencia + archivo .srt",
+  "Teaser vertical 9:16 para Reels / TikTok / Shorts",
+  "Portada de YouTube 1280×720 (sin spoilear el final)",
+  "Título, descripción con capítulos y tags",
+  "Comentario fijado y texto para redes",
+  "Revisar la declaración de contenido generado con IA al subir",
+  "Publicar y compartir con alguien que lo necesite"
+];
+
+function fmt(sec) {
+  sec = Math.max(0, Math.round(sec));
+  return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+}
+
+function readForm() {
+  const data = {};
+  for (const f of fields) data[f] = $(f).value.trim();
+  data.duration = Number(data.duration) || 240;
+  return data;
+}
+
+function fillForm(data) {
+  for (const f of fields) $(f).value = data[f] ?? "";
+}
+
+function buildPlan(data) {
+  let cursor = 0;
+  const scenes = SECTIONS.map((s, i) => {
+    const start = cursor;
+    const len = i === SECTIONS.length - 1 ? data.duration - cursor : data.duration * s.ratio;
+    cursor += len;
+    return {
+      ...s,
+      start,
+      end: cursor,
+      prompt: `${data.style || "Cinematográfico 16:9"}. Metáfora: ${data.metaphor || data.title}. Escena: ${s.shot} Clima musical: ${data.genre || "emotivo"}. Sin texto, sin logos, sin subtítulos quemados.`
+    };
+  });
+  const artist = data.artist ? ` — ${data.artist}` : "";
+  const chapters = scenes.map((s) => `${fmt(s.start)} ${s.name}`).join("\n");
+  const pack = `TÍTULO
+${data.title}${artist} | Videoclip oficial
+
+DESCRIPCIÓN
+${data.metaphor || data.title}
+
+Videoclip oficial de “${data.title}”${artist}. ${data.genre ? `Clima: ${data.genre}.` : ""}
+Escuchalo con auriculares.
+
+Capítulos:
+${chapters}
+
+Si este tema te llegó, compartilo con alguien que lo necesite.
+
+TAGS
+${data.title.toLowerCase()}, videoclip oficial, official music video, ${(data.genre || "música independiente").toLowerCase()}, música independiente, nuevo tema`;
+  return { data, scenes, pack };
+}
+
+function render(plan) {
+  current = plan;
+  $("scenes").innerHTML = plan.scenes.map((s) => `
+    <article class="scene">
+      <p class="time">${fmt(s.start)}–${fmt(s.end)}</p>
+      <h3>${s.name}</h3>
+      <p>${s.shot}</p>
+      <code>${s.prompt}</code>
+    </article>`).join("");
+  $("pack").textContent = plan.pack;
+
+  const saved = JSON.parse(localStorage.getItem("aura-checks") || "[]");
+  $("checklist").innerHTML = CHECKS.map((c, i) => `
+    <li><label><input type="checkbox" data-i="${i}" ${saved.includes(i) ? "checked" : ""}> ${c}</label></li>`).join("");
+  updateProgress();
+
+  for (const id of ["storyboardCard", "packCard", "checkCard"]) $(id).hidden = false;
+  $("storyboardCard").scrollIntoView({ behavior: "smooth" });
+}
+
+function updateProgress() {
+  const boxes = [...document.querySelectorAll("#checklist input")];
+  const done = boxes.filter((b) => b.checked).length;
+  $("progress").textContent = `${done}/${boxes.length} listo`;
+  localStorage.setItem("aura-checks", JSON.stringify(boxes.filter((b) => b.checked).map((b) => Number(b.dataset.i))));
+}
+
+$("songForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const data = readForm();
+  localStorage.setItem("aura-project", JSON.stringify(data));
+  $("savedNote").textContent = "Proyecto guardado en este navegador.";
+  render(buildPlan(data));
+});
+
+$("demoBtn").addEventListener("click", () => {
+  fillForm(DEMO);
+  render(buildPlan({ ...DEMO }));
+});
+
+$("newBtn").addEventListener("click", () => {
+  fillForm({ duration: 240 });
+  localStorage.removeItem("aura-project");
+  localStorage.removeItem("aura-checks");
+  for (const id of ["storyboardCard", "packCard", "checkCard"]) $(id).hidden = true;
+  $("title").focus();
+});
+
+$("checklist").addEventListener("change", updateProgress);
+
+async function copyText(text, btn) {
+  await navigator.clipboard.writeText(text);
+  const old = btn.textContent;
+  btn.textContent = "¡Copiado!";
+  setTimeout(() => { btn.textContent = old; }, 1600);
+}
+
+$("copyPrompts").addEventListener("click", (e) => {
+  if (!current) return;
+  copyText(current.scenes.map((s) => `${fmt(s.start)}–${fmt(s.end)} ${s.name}\n${s.prompt}`).join("\n\n"), e.target);
+});
+
+$("copyPack").addEventListener("click", (e) => {
+  if (current) copyText(current.pack, e.target);
+});
+
+$("exportBtn").addEventListener("click", () => {
+  if (!current) return;
+  const { data, scenes, pack } = current;
+  const md = `# ${data.title} — Plan de lanzamiento Aura Studio\n\n- Artista: ${data.artist || "—"}\n- Género/clima: ${data.genre || "—"}\n- Duración: ${fmt(data.duration)}\n- Metáfora: ${data.metaphor || "—"}\n- Estilo: ${data.style || "—"}\n\n## Storyboard y prompts\n\n${scenes.map((s) => `### ${fmt(s.start)}–${fmt(s.end)} · ${s.name}\n${s.shot}\n\nPrompt: ${s.prompt}`).join("\n\n")}\n\n## Pack de YouTube\n\n${pack}\n\n## Checklist\n\n${CHECKS.map((c) => `- [ ] ${c}`).join("\n")}\n`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
+  a.download = `${data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-aura-studio.md`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+const savedProject = localStorage.getItem("aura-project");
+if (savedProject) {
+  const data = JSON.parse(savedProject);
+  fillForm(data);
+  $("savedNote").textContent = "Recuperé tu proyecto guardado.";
+}

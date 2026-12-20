@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aura Studio — De tu tema a tu videoclip</title>
+  <meta name="description" content="Asistente de lanzamiento para músicos independientes: storyboard, prompts, subtítulos y pack de YouTube desde tu canción.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <p class="kicker">AURA STUDIO</p>
+    <h1>De tu tema<br>a tu <em>videoclip</em>.</h1>
+    <p class="sub">Cargá tu canción y Aura te arma el storyboard, los prompts de cada escena, el pack de YouTube y la checklist de lanzamiento.</p>
+    <div class="hero-actions">
+      <button id="demoBtn" class="btn gold" type="button">Probar con “Beneath the Ice”</button>
+      <button id="newBtn" class="btn ghost" type="button">Proyecto nuevo</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="songTitle">
+      <h2 id="songTitle">1 · Tu canción</h2>
+      <form id="songForm">
+        <div class="grid">
+          <label>Título del tema
+            <input id="title" required placeholder="Beneath the Ice">
+          </label>
+          <label>Artista
+            <input id="artist" placeholder="Tu nombre artístico">
+          </label>
+          <label>Género / clima
+            <input id="genre" placeholder="Dark pop gótico industrial">
+          </label>
+          <label>Duración (segundos)
+            <input id="duration" type="number" min="30" max="1200" value="244">
+          </label>
+        </div>
+        <label>Metáfora visual central
+          <input id="metaphor" placeholder="Una mujer atrapada bajo un lago congelado que rompe el hielo">
+        </label>
+        <label>Estilo visual
+          <input id="style" placeholder="Cinematográfico, azul profundo a dorado amanecer, 16:9">
+        </label>
+        <label>Letra o idea por secciones
+          <textarea id="lyrics" rows="7" placeholder="Intro instrumental…&#10;Verso: …&#10;Estribillo: …&#10;Puente: …&#10;Final: …"></textarea>
+        </label>
+        <button class="btn gold" type="submit">Generar plan de lanzamiento</button>
+      </form>
+      <p id="savedNote" class="note" role="status"></p>
+    </section>
+
+    <section class="card" id="storyboardCard" hidden>
+      <div class="row">
+        <h2>2 · Storyboard y prompts</h2>
+        <button id="copyPrompts" class="btn ghost small" type="button">Copiar prompts</button>
+      </div>
+      <div id="scenes" class="scenes"></div>
+    </section>
+
+    <section class="card" id="packCard" hidden>
+      <div class="row">
+        <h2>3 · Pack de YouTube</h2>
+        <button id="copyPack" class="btn ghost small" type="button">Copiar pack</button>
+      </div>
+      <pre id="pack"></pre>
+    </section>
+
+    <section class="card" id="checkCard" hidden>
+      <div class="row">
+        <h2>4 · Checklist de lanzamiento</h2>
+        <span id="progress" class="note"></span>
+      </div>
+      <ul id="checklist" class="checklist"></ul>
+      <button id="exportBtn" class="btn gold" type="button">Exportar proyecto (.md)</button>
+    </section>
+  </main>
+
+  <footer>
+    <p>Aura Studio · Hecho para músicos independientes que lanzan solos.</p>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
