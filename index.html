@@ -130,6 +130,31 @@
         <button id="dlThumb" class="btn ghost" type="button">Descargar JPG</button>
       </div>
     </section>
+    <section class="card" id="teaserCard">
+      <h2>7 · Teaser vertical 9:16</h2>
+      <p class="note">Subí tu videoclip, elegí el fragmento más fuerte —el conflicto, no el final— y Aura lo reencuadra a vertical 1080×1920 con título y gancho, listo para Reels, TikTok y Shorts. Todo se procesa en tu navegador; la exportación tarda lo que dura el fragmento.</p>
+      <div class="grid">
+        <label>Videoclip (MP4/WebM)
+          <input id="teaserVideo" type="file" accept="video/*">
+        </label>
+        <label>Empieza en (segundos)
+          <input id="teaserStart" type="number" min="0" value="125">
+        </label>
+        <label>Duración (segundos)
+          <input id="teaserLen" type="number" min="5" max="60" value="30">
+        </label>
+        <label>Encuadre horizontal (0–100)
+          <input id="teaserX" type="range" min="0" max="100" value="50">
+        </label>
+      </div>
+      <video id="teaserSrc" hidden playsinline></video>
+      <canvas id="teaserCanvas" width="540" height="960"></canvas>
+      <div class="hero-actions">
+        <button id="previewTeaser" class="btn ghost" type="button">Vista previa</button>
+        <button id="exportTeaser" class="btn gold" type="button">Exportar teaser</button>
+      </div>
+      <p id="teaserInfo" class="note" role="status"></p>
+    </section>
   </main>
 
   <footer>

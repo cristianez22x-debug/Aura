@@ -13,6 +13,7 @@ Aura Studio es un asistente de lanzamiento para músicos independientes: cargás
 - **Pack de YouTube**: título, descripción con capítulos y tags, listo para pegar.
 - **Generador de subtítulos**: pegás la letra línea por línea, marcás la voz con `[Ella]`, `[Él]` o `[Final]` y opcionalmente el tiempo `[01:04]`; las líneas sin tiempo se reparten solas. Descarga `.srt` para YouTube y `.ass` con doble tipografía (ella serif gótica, él industrial en mayúsculas, final dorado).
 - **Generador de portada 1280×720**: imagen de fondo propia o degradado, título en serif gótica con la última palabra en color acento, texto gancho industrial, posición izquierda/derecha y descarga JPG lista para YouTube.
+- **Teaser vertical 9:16**: subís el videoclip, elegís inicio, duración y encuadre horizontal; Aura reencuadra a 1080×1920 con título y gancho quemados y lo exporta con audio, listo para Reels/TikTok/Shorts. Si ya analizaste el audio, propone arrancar en el acto del conflicto.
 - **Checklist de lanzamiento** con progreso guardado en el navegador.
 - **Exportación del proyecto** a Markdown.
 - Demo incluida con el tema “Beneath the Ice”.
@@ -27,7 +28,7 @@ Abrí `index.html` en el navegador. No necesita servidor ni dependencias.
 - [ ] Generación de keyframes y escenas desde los prompts.
 - [x] Subtítulos con doble tipografía por voz + archivos `.srt` y `.ass`.
 - [x] Portada de YouTube 1280×720 con imagen propia, acento y gancho.
-- [ ] Teaser vertical 9:16.
+- [x] Teaser vertical 9:16 exportable con audio.
 - [ ] Cuentas y proyectos guardados en la nube.
 
 ## Origen

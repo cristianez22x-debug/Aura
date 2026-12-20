@@ -466,6 +466,131 @@ $("dlThumb").addEventListener("click", () => {
 });
 drawThumb();
 
+// --- Teaser vertical 9:16 ---
+let teaserReady = false;
+
+$("teaserVideo").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const video = $("teaserSrc");
+  video.src = URL.createObjectURL(file);
+  video.onloadedmetadata = () => {
+    teaserReady = true;
+    // Si el audio ya detectó actos, arrancar en el acto del duelo/conflicto.
+    if (audioBoundaries) $("teaserStart").value = Math.round(audioBoundaries[3]);
+    $("teaserInfo").textContent = `Video cargado: ${fmt(video.duration)}. Ajustá el inicio y mirá la vista previa.`;
+    seekTeaserPreview();
+  };
+});
+
+function drawTeaserFrame() {
+  const video = $("teaserSrc");
+  const canvas = $("teaserCanvas");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = "#08101f"; ctx.fillRect(0, 0, W, H);
+  if (teaserReady && video.videoWidth) {
+    const targetRatio = W / H;
+    const srcRatio = video.videoWidth / video.videoHeight;
+    let sw, sh, sx, sy;
+    if (srcRatio > targetRatio) {
+      sh = video.videoHeight; sw = sh * targetRatio;
+      sx = (video.videoWidth - sw) * (Number($("teaserX").value) / 100); sy = 0;
+    } else {
+      sw = video.videoWidth; sh = sw / targetRatio;
+      sx = 0; sy = (video.videoHeight - sh) / 2;
+    }
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, W, H);
+  }
+  const shade = ctx.createLinearGradient(0, H * 0.55, 0, H);
+  shade.addColorStop(0, "rgba(2,8,18,0)"); shade.addColorStop(1, "rgba(2,8,18,.82)");
+  ctx.fillStyle = shade; ctx.fillRect(0, 0, W, H);
+
+  const accent = $("thumbAccent").value || "#ffc95c";
+  const title = ($("title").value.trim() || "Tu tema").toUpperCase();
+  const hook = $("thumbHook").value.trim().toUpperCase();
+  ctx.textAlign = "center";
+  ctx.shadowColor = "rgba(0,0,0,.9)"; ctx.shadowBlur = 12; ctx.shadowOffsetY = 3;
+  const k = W / 540;
+  let size = 54 * k;
+  ctx.font = `bold ${size}px Georgia, serif`;
+  while (ctx.measureText(title).width > W - 56 * k && size > 26 * k) {
+    size -= 4 * k; ctx.font = `bold ${size}px Georgia, serif`;
+  }
+  ctx.fillStyle = "#f2f7ff";
+  ctx.fillText(title, W / 2, H - (hook ? 118 : 72) * k);
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.fillStyle = accent;
+  ctx.fillRect(W / 2 - 90 * k, H - (hook ? 100 : 54) * k, 180 * k, 5 * k);
+  if (hook) {
+    ctx.font = `700 ${27 * k}px Arial, sans-serif`;
+    try { ctx.letterSpacing = "5px"; } catch (_) {}
+    ctx.fillStyle = "#ffe9b8";
+    ctx.fillText(hook, W / 2, H - 52 * k);
+    try { ctx.letterSpacing = "0px"; } catch (_) {}
+  }
+  ctx.textAlign = "left";
+}
+
+function seekTeaserPreview() {
+  const video = $("teaserSrc");
+  if (!teaserReady) { drawTeaserFrame(); return; }
+  video.currentTime = Math.min(Number($("teaserStart").value) || 0, Math.max(0, video.duration - 0.5));
+  video.onseeked = () => drawTeaserFrame();
+}
+
+$("previewTeaser").addEventListener("click", seekTeaserPreview);
+$("teaserX").addEventListener("input", drawTeaserFrame);
+drawTeaserFrame();
+
+$("exportTeaser").addEventListener("click", async () => {
+  const video = $("teaserSrc");
+  if (!teaserReady) { $("teaserInfo").textContent = "Subí primero tu videoclip."; return; }
+  const start = Number($("teaserStart").value) || 0;
+  const len = Math.min(Number($("teaserLen").value) || 30, Math.max(1, video.duration - start));
+  const canvas = $("teaserCanvas");
+  // Exportar a 1080×1920
+  canvas.width = 1080; canvas.height = 1920;
+  const stream = canvas.captureStream(30);
+  try {
+    const actx = new (window.AudioContext || window.webkitAudioContext)();
+    const source = actx.createMediaElementSource(video);
+    const dest = actx.createMediaStreamDestination();
+    source.connect(dest); source.connect(actx.destination);
+    dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+  } catch (_) { /* sin audio si el navegador no lo permite */ }
+  const mime = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+  if (!mime) { $("teaserInfo").textContent = "Tu navegador no soporta exportar video. Probá con Chrome."; canvas.width = 540; canvas.height = 960; drawTeaserFrame(); return; }
+  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
+  const chunks = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.onstop = () => {
+    const ext = mime.includes("mp4") ? "mp4" : "webm";
+    const blob = new Blob(chunks, { type: mime });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `teaser-vertical-9x16.${ext}`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    canvas.width = 540; canvas.height = 960;
+    drawTeaserFrame();
+    $("teaserInfo").textContent = `Teaser exportado en 1080×1920 (${ext.toUpperCase()}), ${Math.round(len)} segundos. Listo para Reels, TikTok y Shorts.`;
+  };
+  video.pause();
+  video.currentTime = start;
+  await new Promise((r) => { video.onseeked = r; });
+  recorder.start(250);
+  await video.play();
+  const t0 = performance.now();
+  (function loop() {
+    drawTeaserFrame();
+    const elapsed = (performance.now() - t0) / 1000;
+    $("teaserInfo").textContent = `Exportando… ${Math.min(100, Math.round(elapsed / len * 100))}%`;
+    if (elapsed < len && !video.ended) requestAnimationFrame(loop);
+    else { video.pause(); recorder.stop(); }
+  })();
+});
+
 const savedProject = localStorage.getItem("aura-project");
 if (savedProject) {
   const data = JSON.parse(savedProject);
