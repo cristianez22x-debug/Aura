@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const fields = ["title", "artist", "genre", "duration", "metaphor", "style", "lyrics"];
 let current = null;
+let audioBoundaries = null; // cortes de acto detectados desde el audio, en segundos
 
 const DEMO = {
   title: "Beneath the Ice",
@@ -50,11 +51,14 @@ function fillForm(data) {
 }
 
 function buildPlan(data) {
+  const useAudio = audioBoundaries && Math.abs(audioBoundaries.at(-1) - data.duration) < 3;
   let cursor = 0;
   const scenes = SECTIONS.map((s, i) => {
-    const start = cursor;
-    const len = i === SECTIONS.length - 1 ? data.duration - cursor : data.duration * s.ratio;
-    cursor += len;
+    const start = useAudio ? audioBoundaries[i] : cursor;
+    const len = useAudio
+      ? audioBoundaries[i + 1] - audioBoundaries[i]
+      : i === SECTIONS.length - 1 ? data.duration - cursor : data.duration * s.ratio;
+    cursor = start + len;
     return {
       ...s,
       start,
@@ -158,6 +162,88 @@ $("exportBtn").addEventListener("click", () => {
   a.download = `${data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-aura-studio.md`;
   a.click();
   URL.revokeObjectURL(a.href);
+});
+
+// --- Subida y análisis de audio (100% en el navegador) ---
+function analyzeAudio(buffer) {
+  const ch = buffer.getChannelData(0);
+  const sr = buffer.sampleRate;
+  const seconds = Math.floor(buffer.duration);
+  const energy = [];
+  for (let s = 0; s < seconds; s++) {
+    let sum = 0;
+    const from = s * sr;
+    const step = Math.max(1, Math.floor(sr / 200));
+    let n = 0;
+    for (let i = from; i < from + sr && i < ch.length; i += step) { sum += ch[i] * ch[i]; n++; }
+    energy.push(Math.sqrt(sum / Math.max(1, n)));
+  }
+  // Suavizado de 5 segundos
+  const smooth = energy.map((_, i) => {
+    const w = energy.slice(Math.max(0, i - 2), i + 3);
+    return w.reduce((a, b) => a + b, 0) / w.length;
+  });
+  // Cortes: mayores cambios de energía, separados por al menos 12 s,
+  // buscando uno en cada ventana ideal según las proporciones de acto.
+  const ideals = [0.15, 0.35, 0.55, 0.80].map((r) => r * seconds);
+  const cuts = [0];
+  for (const ideal of ideals) {
+    let best = Math.round(ideal), bestScore = -1;
+    for (let s = Math.max(cuts.at(-1) + 12, Math.round(ideal - seconds * 0.12));
+         s < Math.min(seconds - 10, ideal + seconds * 0.12); s++) {
+      const score = Math.abs((smooth[s + 3] || 0) - (smooth[s - 3] || 0));
+      if (score > bestScore) { bestScore = score; best = s; }
+    }
+    cuts.push(best);
+  }
+  cuts.push(seconds);
+  return { energy: smooth, cuts };
+}
+
+function drawWave(energy, cuts) {
+  const canvas = $("wave");
+  canvas.hidden = false;
+  const ctx = canvas.getContext("2d");
+  const { width: W, height: H } = canvas;
+  ctx.clearRect(0, 0, W, H);
+  const max = Math.max(...energy, 0.001);
+  const barW = W / energy.length;
+  energy.forEach((e, i) => {
+    const h = Math.max(2, (e / max) * (H - 24));
+    ctx.fillStyle = "#9fd8ff";
+    ctx.fillRect(i * barW, (H - h) / 2, Math.max(1, barW - 1), h);
+  });
+  ctx.fillStyle = "#ffc95c";
+  ctx.font = "bold 13px Arial";
+  cuts.slice(1, -1).forEach((c, i) => {
+    const x = (c / energy.length) * W;
+    ctx.fillRect(x, 0, 2, H);
+    ctx.fillText(`Acto ${i + 2} · ${fmt(c)}`, Math.min(x + 6, W - 110), 18);
+  });
+}
+
+$("audioFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $("audioInfo").textContent = `Analizando “${file.name}”…`;
+  try {
+    const url = URL.createObjectURL(file);
+    const player = $("player");
+    player.src = url;
+    player.hidden = false;
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buffer = await ctx.decodeAudioData(await file.arrayBuffer());
+    const { energy, cuts } = analyzeAudio(buffer);
+    audioBoundaries = cuts;
+    $("duration").value = Math.round(buffer.duration);
+    if (!$("title").value) $("title").value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+    drawWave(energy, cuts);
+    $("audioInfo").textContent =
+      `Listo: ${fmt(buffer.duration)} · cortes de acto propuestos en ${cuts.slice(1, -1).map(fmt).join(", ")}. ` +
+      `Completá la metáfora y el estilo, y generá el plan: el storyboard va a usar estos tiempos reales.`;
+  } catch (err) {
+    $("audioInfo").textContent = "No pude leer ese archivo de audio. Probá con MP3, WAV o M4A.";
+  }
 });
 
 const savedProject = localStorage.getItem("aura-project");

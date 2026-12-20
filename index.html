@@ -21,6 +21,15 @@
   <main>
     <section class="card" aria-labelledby="songTitle">
       <h2 id="songTitle">1 · Tu canción</h2>
+      <div class="audio-box">
+        <label class="audio-label">Subí tu tema (MP3, WAV, M4A…)
+          <input id="audioFile" type="file" accept="audio/*">
+        </label>
+        <p class="note">El audio se analiza solo en tu navegador: no se sube a ningún servidor. Aura detecta la duración, dibuja la forma de onda y propone los cortes de cada acto según la energía del tema.</p>
+        <audio id="player" controls hidden></audio>
+        <canvas id="wave" width="880" height="140" hidden></canvas>
+        <p id="audioInfo" class="note" role="status"></p>
+      </div>
       <form id="songForm">
         <div class="grid">
           <label>Título del tema

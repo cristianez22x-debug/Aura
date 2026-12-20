@@ -70,3 +70,13 @@ pre {
 }
 .checklist input { width: auto; }
 footer { text-align: center; color: var(--muted); padding: 10px 24px 42px; }
+.audio-box {
+  border: 1px dashed var(--gold); border-radius: 16px; padding: 18px;
+  margin-bottom: 22px; background: rgba(255, 201, 92, .05);
+}
+.audio-label { color: var(--text); font-weight: 700; }
+.audio-box audio { width: 100%; margin: 10px 0; }
+.audio-box canvas {
+  width: 100%; height: 140px; display: block; border-radius: 12px;
+  background: #08101f; border: 1px solid var(--border);
+}
