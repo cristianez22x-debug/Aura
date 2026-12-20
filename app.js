@@ -122,8 +122,19 @@ $("songForm").addEventListener("submit", (e) => {
   render(buildPlan(data));
 });
 
+const DEMO_SUBS = `[Ella] Las luces se apagan, el silencio me envuelve,
+[Ella] Estoy bajo el hielo, puedo ver la luz,
+[Ella] pero no puedo romper la superficie.
+[Él] QUÉDATE BAJO EL HIELO…
+[Ella] ¡No! Voy a romper el hielo,
+[Ella] aunque me sangren las manos, voy a respirar.
+[Final] Rompo el hielo, veo la luz,
+[Final] la sombra cede, ya no soy tuya.
+[Ella] Sigo aquí…`;
+
 $("demoBtn").addEventListener("click", () => {
   fillForm(DEMO);
+  $("subsInput").value = DEMO_SUBS;
   render(buildPlan({ ...DEMO }));
 });
 
@@ -244,6 +255,102 @@ $("audioFile").addEventListener("change", async (e) => {
   } catch (err) {
     $("audioInfo").textContent = "No pude leer ese archivo de audio. Probá con MP3, WAV o M4A.";
   }
+});
+
+// --- Generador de subtítulos .srt / .ass ---
+let generatedSubs = null;
+
+function srtTime(sec) {
+  sec = Math.max(0, sec);
+  const ms = Math.round((sec % 1) * 1000);
+  const s = Math.floor(sec);
+  return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
+}
+function assTime(sec) {
+  sec = Math.max(0, sec);
+  const cs = Math.round((sec % 1) * 100);
+  const s = Math.floor(sec);
+  return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
+}
+
+function parseSubs() {
+  const duration = Number($("duration").value) || 240;
+  const startAt = Number($("subsStart").value) || 0;
+  const endAt = Number($("subsEnd").value) > 0 ? Number($("subsEnd").value) : duration - 4;
+  const lines = $("subsInput").value.split("\n").map((l) => l.trim()).filter(Boolean);
+  const items = lines.map((line) => {
+    let voice = "Ella", time = null, text = line;
+    const timeMatch = text.match(/^\[(\d{1,2}):(\d{2})\]\s*/);
+    if (timeMatch) { time = Number(timeMatch[1]) * 60 + Number(timeMatch[2]); text = text.slice(timeMatch[0].length); }
+    const voiceMatch = text.match(/^\[(Ella|Él|El|Final|Dúo|Duo)\]\s*/i);
+    if (voiceMatch) {
+      voice = /final/i.test(voiceMatch[1]) ? "Final" : /^(él|el)$/i.test(voiceMatch[1]) ? "Él" : "Ella";
+      text = text.slice(voiceMatch[0].length);
+    }
+    return { voice, time, text };
+  });
+  // Repartir las líneas sin tiempo entre startAt y endAt, en orden.
+  const untimed = items.filter((i) => i.time === null);
+  const span = Math.max(untimed.length * 2, endAt - startAt);
+  untimed.forEach((item, i) => { item.time = startAt + (span / Math.max(1, untimed.length)) * i; });
+  items.sort((a, b) => a.time - b.time);
+  items.forEach((item, i) => {
+    const next = items[i + 1]?.time ?? endAt;
+    item.end = Math.min(item.time + 6, Math.max(item.time + 1.2, next - 0.15));
+  });
+  return items;
+}
+
+function buildSrt(items) {
+  return items.map((it, i) => `${i + 1}\n${srtTime(it.time)} --> ${srtTime(it.end)}\n${it.text}\n`).join("\n");
+}
+
+function buildAss(items, title) {
+  const head = `[Script Info]
+Title: ${title || "Aura Studio"} — Subtítulos
+ScriptType: v4.00+
+PlayResX: 1280
+PlayResY: 720
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Ella,Noto Serif,44,&H00FFF4E0,&H000000FF,&H00100804,&H64000000,-1,0,0,0,100,100,0,0,1,2.5,1,2,60,60,54,1
+Style: El,Noto Sans Display ExtraCondensed,46,&H00D8E8F0,&H000000FF,&H00100804,&H64000000,-1,0,0,0,100,100,3,0,1,2.5,1,2,60,60,54,1
+Style: Final,Noto Serif,48,&H005CC9FF,&H000000FF,&H00100804,&H64000000,-1,0,0,0,100,100,0,0,1,2.5,1,2,60,60,54,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+`;
+  const styleOf = { "Ella": "Ella", "Él": "El", "Final": "Final" };
+  return head + items.map((it) =>
+    `Dialogue: 0,${assTime(it.time)},${assTime(it.end)},${styleOf[it.voice]},,0,0,0,,${it.voice === "Él" ? it.text.toUpperCase() : it.text}`
+  ).join("\n") + "\n";
+}
+
+function download(name, content, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+$("genSubs").addEventListener("click", () => {
+  const items = parseSubs();
+  if (!items.length) { $("subsPreview").hidden = false; $("subsPreview").textContent = "Pegá la letra primero, una línea por subtítulo."; return; }
+  generatedSubs = items;
+  $("subsPreview").hidden = false;
+  $("subsPreview").textContent = buildSrt(items);
+  $("dlSrt").hidden = false;
+  $("dlAss").hidden = false;
+});
+
+$("dlSrt").addEventListener("click", () => {
+  if (generatedSubs) download("subtitulos.srt", buildSrt(generatedSubs), "text/plain");
+});
+$("dlAss").addEventListener("click", () => {
+  if (generatedSubs) download("subtitulos-estilos.ass", buildAss(generatedSubs, $("title").value.trim()), "text/plain");
 });
 
 const savedProject = localStorage.getItem("aura-project");

@@ -11,6 +11,7 @@ Aura Studio es un asistente de lanzamiento para músicos independientes: cargás
 - **Storyboard automático** en 5 actos con tiempos proporcionales a la duración del tema.
 - **Prompt listo para copiar** por escena, con el estilo y la metáfora bloqueados para mantener consistencia.
 - **Pack de YouTube**: título, descripción con capítulos y tags, listo para pegar.
+- **Generador de subtítulos**: pegás la letra línea por línea, marcás la voz con `[Ella]`, `[Él]` o `[Final]` y opcionalmente el tiempo `[01:04]`; las líneas sin tiempo se reparten solas. Descarga `.srt` para YouTube y `.ass` con doble tipografía (ella serif gótica, él industrial en mayúsculas, final dorado).
 - **Checklist de lanzamiento** con progreso guardado en el navegador.
 - **Exportación del proyecto** a Markdown.
 - Demo incluida con el tema “Beneath the Ice”.
@@ -23,7 +24,7 @@ Abrí `index.html` en el navegador. No necesita servidor ni dependencias.
 
 - [x] Subida del audio y detección automática de secciones.
 - [ ] Generación de keyframes y escenas desde los prompts.
-- [ ] Subtítulos traducidos con doble tipografía por voz + archivo `.srt`.
+- [x] Subtítulos con doble tipografía por voz + archivos `.srt` y `.ass`.
 - [ ] Portada de YouTube 1280×720 en dos variantes.
 - [ ] Teaser vertical 9:16.
 - [ ] Cuentas y proyectos guardados en la nube.

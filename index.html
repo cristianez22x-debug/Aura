@@ -83,6 +83,27 @@
       <ul id="checklist" class="checklist"></ul>
       <button id="exportBtn" class="btn gold" type="button">Exportar proyecto (.md)</button>
     </section>
+    <section class="card" id="subsCard">
+      <h2>5 · Subtítulos .srt / .ass</h2>
+      <p class="note">Pegá la letra, una línea por subtítulo. Podés marcar la voz con <strong>[Ella]</strong>, <strong>[Él]</strong> o <strong>[Final]</strong> al principio de la línea, y el tiempo exacto con <strong>[01:04]</strong>. Las líneas sin tiempo se reparten solas entre el inicio y el fin que elijas. El .srt sirve para YouTube; el .ass lleva la doble tipografía: ella en serif gótica, él en industrial, el final en dorado.</p>
+      <div class="grid">
+        <label>La voz entra en (segundos)
+          <input id="subsStart" type="number" min="0" value="37">
+        </label>
+        <label>La voz termina en (segundos, 0 = fin del tema)
+          <input id="subsEnd" type="number" min="0" value="0">
+        </label>
+      </div>
+      <label>Letra subtitulada
+        <textarea id="subsInput" rows="9" placeholder="[Ella] Estoy bajo el hielo, puedo ver la luz,&#10;[Él] QUÉDATE BAJO EL HIELO…&#10;[Final] Rompo el hielo, veo la luz,"></textarea>
+      </label>
+      <div class="hero-actions">
+        <button id="genSubs" class="btn gold" type="button">Generar subtítulos</button>
+        <button id="dlSrt" class="btn ghost" type="button" hidden>Descargar .srt</button>
+        <button id="dlAss" class="btn ghost" type="button" hidden>Descargar .ass con estilos</button>
+      </div>
+      <pre id="subsPreview" hidden></pre>
+    </section>
   </main>
 
   <footer>
