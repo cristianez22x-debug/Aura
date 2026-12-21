@@ -5,12 +5,13 @@
 const GAMES = [
   { name: "Hades II", appid: 1145350, platforms: ["Steam"], genre: "Roguelike", hours: 42, status: "jugando", last: "Hoy", fav: true, hue: ["#3a0a6e", "#b5179e"], desc: "Descendé al inframundo como la Princesa de los Muertos." },
   { name: "Elden Ring", appid: 1245620, platforms: ["Steam"], genre: "Acción RPG", hours: 118, status: "jugando", last: "Ayer", fav: true, hue: ["#2b2110", "#c9a227"], desc: "Levantate, Sinluz, y reclamá el Anillo de Elden." },
-  { name: "Fortnite", icon: "🚌", platforms: ["Epic"], genre: "Battle Royale", hours: 260, status: "jugando", last: "Hoy", fav: false, hue: ["#123a8e", "#4cc9f0"], desc: "Construí, peleá y sé el último en pie." },
+  { name: "Fortnite", icon: "🚌", cover: "https://cdn2.unrealengine.com/fnbr-42-00-c7s4-hacking-egs-launcher-blade-1200x1600-1200x1600-0138e7df7bb0.jpg", hero: "https://cdn2.unrealengine.com/en-fnferal-34-30-egs-launcher-keyart-blade-2560x1440-2560x1440-7ff3e914a7ff.jpg", platforms: ["Epic"], genre: "Battle Royale", hours: 260, status: "jugando", last: "Hoy", fav: false, hue: ["#123a8e", "#4cc9f0"], desc: "Construí, peleá y sé el último en pie." },
   { name: "The Witcher 3", appid: 292030, platforms: ["GOG", "Steam"], genre: "RPG", hours: 96, status: "terminado", last: "Marzo", fav: true, hue: ["#0b2118", "#3f7d53"], desc: "Geralt de Rivia busca a la niña de la profecía." },
   { name: "Stardew Valley", appid: 413150, platforms: ["Steam"], genre: "Simulación", hours: 74, status: "jugando", last: "Hace 3 días", fav: false, hue: ["#17452f", "#e8d28a"], desc: "Tu granja, tu pueblo, tu ritmo." },
-  { name: "Alan Wake 2", icon: "🔦", platforms: ["Epic"], genre: "Terror", hours: 9, status: "pendiente", last: "—", fav: false, hue: ["#05060f", "#5d7a94"], desc: "Un escritor atrapado en su propia historia oscura." },
-  { name: "Diablo IV", icon: "🔥", platforms: ["Battle.net"], genre: "ARPG", hours: 57, status: "jugando", last: "Hace 2 días", fav: false, hue: ["#20060a", "#d95d39"], desc: "Santuario te necesita contra Lilith." },
-  { name: "Valorant", icon: "🎯", platforms: ["Riot"], genre: "Shooter táctico", hours: 183, status: "jugando", last: "Ayer", fav: false, hue: ["#6e1423", "#ff4655"], desc: "Precisión, agentes y rondas al límite." },
+  { name: "Alan Wake 2", icon: "🔦", cover: "https://cdn2.unrealengine.com/egs-alanwake2-remedyentertainment-s2-1200x1600-0ebb9a566b72.jpg", hero: "https://cdn2.unrealengine.com/egs-alanwake2-remedyentertainment-g1c-00-1920x1080-cc2e0448df74.jpg", platforms: ["Epic"], genre: "Terror", hours: 9, status: "pendiente", last: "—", fav: false, hue: ["#05060f", "#5d7a94"], desc: "Un escritor atrapado en su propia historia oscura." },
+  // appid only supplies the artwork; the game itself lives on Battle.net.
+  { name: "Diablo IV", icon: "🔥", appid: 2344520, platforms: ["Battle.net"], genre: "ARPG", hours: 57, status: "jugando", last: "Hace 2 días", fav: false, hue: ["#20060a", "#d95d39"], desc: "Santuario te necesita contra Lilith." },
+  { name: "Valorant", icon: "🎯", cover: "https://store-images.s-microsoft.com/image/apps.52657.13898029070941789.3b9f6846-9549-48fd-86cb-b4ed0bd62a55.99c4eceb-d9fa-4213-a6d1-619bd1ec794b", hero: "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news_live/1df45c78d43a59550f21140bb2ee36627edeac1b-1920x1080.jpg", platforms: ["Riot"], genre: "Shooter táctico", hours: 183, status: "jugando", last: "Ayer", fav: false, hue: ["#6e1423", "#ff4655"], desc: "Precisión, agentes y rondas al límite." },
   { name: "Hollow Knight", appid: 367520, platforms: ["Steam", "GOG"], genre: "Metroidvania", hours: 38, status: "terminado", last: "Enero", fav: true, hue: ["#10142e", "#7fb4d8"], desc: "Explorá las ruinas de Hallownest." },
   { name: "Forza Horizon 5", appid: 1551360, platforms: ["Xbox"], genre: "Carreras", hours: 31, status: "pendiente", last: "—", fav: false, hue: ["#8e3a5b", "#e8975a"], desc: "El festival de carreras definitivo en México." },
   { name: "Cyberpunk 2077", appid: 1091500, platforms: ["GOG"], genre: "RPG", hours: 64, status: "jugando", last: "Hace 5 días", fav: false, hue: ["#3a2a00", "#fcee0a"], desc: "Night City nunca duerme." },
@@ -56,11 +57,21 @@ function coverStyle(g) {
   return `background:linear-gradient(160deg, ${g.hue[0]}, ${g.hue[1]})`;
 }
 
+function coverURL(g) {
+  return g.cover ||
+    (g.appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/library_600x900.jpg` : "");
+}
+
+function heroURL(g) {
+  return g.hero ||
+    (g.appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/library_hero.jpg` : "");
+}
+
 function coverHTML(g) {
-  if (g.appid) {
+  const src = coverURL(g);
+  if (src) {
     return `<img class="cover-img" loading="lazy" alt="Portada de ${g.name}"
-      src="https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/library_600x900.jpg"
-      onerror="this.remove()">`;
+      src="${src}" onerror="this.remove()">`;
   }
   return `<span class="cover-icon">${g.icon || "🎮"}</span><span class="cover-name">${g.name}</span>`;
 }
@@ -131,10 +142,11 @@ function toast(msg) {
 
 function openGame(g) {
   state.current = g;
-  $("modalCover").style.cssText = coverStyle(g) + (g.appid
-    ? `;background-image:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.72)),url(https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/library_hero.jpg);background-size:cover;background-position:center`
+  const hero = heroURL(g);
+  $("modalCover").style.cssText = coverStyle(g) + (hero
+    ? `;background-image:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.72)),url(${hero});background-size:cover;background-position:center`
     : "");
-  $("modalCover").textContent = g.appid ? "" : `${g.icon || "🎮"} ${g.name}`;
+  $("modalCover").textContent = hero ? "" : `${g.icon || "🎮"} ${g.name}`;
   $("modalTitle").textContent = g.name;
   $("modalMeta").textContent = `${g.genre} · ${g.hours} horas · ${g.status} · Última vez: ${g.last}`;
   $("modalDesc").textContent = g.desc;
@@ -249,10 +261,11 @@ $("pickBtn").addEventListener("click", () => {
 renderHero();
 render();
 
+
 // --- Desktop bridge (Tauri): replace the demo library with real installed games ---
 (async () => {
   const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
-  if (!invoke) return; // web prototype: keep demo data
+  if (!invoke) return;
   try {
     const found = await invoke("scan_games");
     if (!found || !found.length) {
@@ -262,23 +275,13 @@ render();
     GAMES.length = 0;
     for (const g of found) {
       GAMES.push({
-        name: g.name,
-        platforms: [g.platform],
-        appid: g.appid || undefined,
-        launchId: g.launch_id,
-        genre: "—",
-        hours: 0,
-        status: "pendiente",
-        last: "—",
-        fav: false,
-        hue: ["#141830", "#2a3060"],
-        desc: `Instalado desde ${g.platform}.`,
-        session: 60,
-        moods: [],
+        name: g.name, platforms: [g.platform], appid: g.appid || undefined,
+        launchId: g.launch_id, genre: "—", hours: 0, status: "pendiente",
+        last: "—", fav: false, hue: ["#141830", "#2a3060"],
+        desc: `Instalado desde ${g.platform}.`, session: 60, moods: [],
       });
     }
-    renderHero();
-    render();
+    renderHero(); render();
     toast(`⬡ Nexo encontró ${found.length} juegos instalados.`);
   } catch (e) {
     toast("No se pudo escanear tu biblioteca.");
