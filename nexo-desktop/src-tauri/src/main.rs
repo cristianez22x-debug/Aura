@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::Serialize;
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -34,11 +35,27 @@ fn kv_values(text: &str, key: &str) -> Vec<String> {
     out
 }
 
+fn drives() -> Vec<PathBuf> {
+    ('C'..='Z')
+        .map(|c| PathBuf::from(format!("{}:\\", c)))
+        .filter(|p| p.exists())
+        .collect()
+}
+
 fn steam_roots() -> Vec<PathBuf> {
     let mut roots = vec![
         PathBuf::from(r"C:\Program Files (x86)\Steam"),
         PathBuf::from(r"C:\Program Files\Steam"),
     ];
+    // Steam or a library folder may live on any drive.
+    for drive in drives() {
+        for name in ["Steam", "SteamLibrary"] {
+            let p = drive.join(name);
+            if p.join("steamapps").exists() && !roots.contains(&p) {
+                roots.push(p);
+            }
+        }
+    }
     // Extra libraries declared in libraryfolders.vdf
     for root in roots.clone() {
         let vdf = root.join(r"steamapps\libraryfolders.vdf");
@@ -72,7 +89,6 @@ fn scan_steam() -> Vec<Game> {
             if appid.is_empty() || name.is_empty() {
                 continue;
             }
-            // Skip Steamworks redistributables and tools
             if name.starts_with("Steamworks") || name.starts_with("Steam Linux") {
                 continue;
             }
@@ -117,29 +133,269 @@ fn scan_epic() -> Vec<Game> {
     games
 }
 
+/// Executables that are never the game itself.
+fn is_helper_exe(name: &str) -> bool {
+    let n = name.to_lowercase();
+    [
+        "unins", "uninstall", "setup", "install", "crash", "report", "helper",
+        "updater", "update", "launcher", "redist", "vcredist", "dxsetup",
+        "easyanticheat", "battleye", "be_service", "eac", "cef", "steam",
+        "epic", "origin", "eadesktop", "ubisoftconnect", "uplay", "galaxy",
+        "riotclient", "battlenet", "agent", "notification", "overlay",
+    ]
+    .iter()
+    .any(|k| n.contains(k))
+}
+
+/// Largest plausible game executable inside a folder (depth-limited).
+fn find_main_exe(dir: &Path, depth: u32) -> Option<PathBuf> {
+    let mut best: Option<(u64, PathBuf)> = None;
+    let mut stack = vec![(dir.to_path_buf(), 0u32)];
+    while let Some((d, level)) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&d) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if level < depth {
+                    stack.push((path, level + 1));
+                }
+            } else if path.extension().map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(false) {
+                let fname = entry.file_name().to_string_lossy().to_string();
+                if is_helper_exe(&fname) {
+                    continue;
+                }
+                let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+                if best.as_ref().map(|(s, _)| size > *s).unwrap_or(true) {
+                    best = Some((size, path));
+                }
+            }
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+fn exe_game(name: String, platform: &str, exe: PathBuf, install: Option<String>) -> Game {
+    Game {
+        name,
+        platform: platform.into(),
+        launch_id: exe.to_string_lossy().to_string(),
+        appid: None,
+        install_path: install.or_else(|| {
+            exe.parent().map(|p| p.to_string_lossy().to_string())
+        }),
+    }
+}
+
+/// GOG / Ubisoft / EA / Battle.net / Riot via Windows uninstall registry.
+#[cfg(windows)]
+fn scan_registry() -> Vec<Game> {
+    use winreg::enums::*;
+    use winreg::RegKey;
+
+    let mut games = Vec::new();
+    let hives = [
+        (HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+        (HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+        (HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+    ];
+    for (hive, sub) in hives {
+        let root = RegKey::predef(hive);
+        let Ok(uninstall) = root.open_subkey(sub) else { continue };
+        for key_name in uninstall.enum_keys().flatten() {
+            let Ok(key) = uninstall.open_subkey(&key_name) else { continue };
+            let name: String = key.get_value("DisplayName").unwrap_or_default();
+            let publisher: String = key.get_value("Publisher").unwrap_or_default();
+            let location: String = key.get_value("InstallLocation").unwrap_or_default();
+            if name.is_empty() || location.is_empty() {
+                continue;
+            }
+            let p = publisher.to_lowercase();
+            let k = key_name.to_lowercase();
+            let platform = if p.contains("gog") || k.starts_with("goggame") {
+                "GOG"
+            } else if p.contains("ubisoft") {
+                "Ubisoft"
+            } else if p.contains("electronic arts") || p == "ea" {
+                "EA"
+            } else if p.contains("blizzard") {
+                "Battle.net"
+            } else if p.contains("riot games") {
+                "Riot"
+            } else {
+                continue;
+            };
+            // Skip the launchers themselves.
+            let nl = name.to_lowercase();
+            if ["galaxy", "connect", "ea app", "battle.net", "riot client", "origin"]
+                .iter()
+                .any(|s| nl.contains(s))
+            {
+                continue;
+            }
+            let dir = PathBuf::from(location.trim_matches('"'));
+            if !dir.exists() {
+                continue;
+            }
+            let icon: String = key.get_value("DisplayIcon").unwrap_or_default();
+            let icon_exe = icon
+                .trim_matches('"')
+                .split(',')
+                .next()
+                .map(PathBuf::from)
+                .filter(|e| {
+                    e.extension().map(|x| x.eq_ignore_ascii_case("exe")).unwrap_or(false)
+                        && e.exists()
+                        && !is_helper_exe(&e.file_name().unwrap_or_default().to_string_lossy())
+                });
+            if let Some(exe) = icon_exe.or_else(|| find_main_exe(&dir, 2)) {
+                games.push(exe_game(name, platform, exe, Some(dir.to_string_lossy().to_string())));
+            }
+        }
+    }
+    games
+}
+
+#[cfg(not(windows))]
+fn scan_registry() -> Vec<Game> {
+    Vec::new()
+}
+
+/// Riot titles installed under "Riot Games" folders on any drive.
+fn scan_riot_folders() -> Vec<Game> {
+    let mut games = Vec::new();
+    for drive in drives() {
+        let root = drive.join("Riot Games");
+        let Ok(entries) = fs::read_dir(&root) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.to_lowercase().contains("riot client") {
+                continue;
+            }
+            if let Some(exe) = find_main_exe(&path, 3) {
+                games.push(exe_game(name, "Riot", exe, Some(path.to_string_lossy().to_string())));
+            }
+        }
+    }
+    games
+}
+
+/// Games sitting in plain folders on any drive: X:\Games, X:\Juegos, etc.
+fn scan_local_folders() -> Vec<Game> {
+    let mut games = Vec::new();
+    let roots = [
+        "Games", "Juegos", "Game", "Juegos PC", "GOG Games", "Epic Games",
+        "XboxGames", "Program Files\\GOG Galaxy\\Games",
+    ];
+    for drive in drives() {
+        for root_name in roots {
+            let root = drive.join(root_name);
+            let Ok(entries) = fs::read_dir(&root) else { continue };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if !path.is_dir() {
+                    continue;
+                }
+                let name = entry.file_name().to_string_lossy().to_string();
+                let nl = name.to_lowercase();
+                if ["steam", "epic", "gog galaxy", "ubisoft", "riot", "battle.net"]
+                    .iter()
+                    .any(|s| nl == *s)
+                {
+                    continue;
+                }
+                if let Some(exe) = find_main_exe(&path, 3) {
+                    let platform = if root_name == "XboxGames" { "Xbox" } else { "Local" };
+                    games.push(exe_game(name, platform, exe, Some(path.to_string_lossy().to_string())));
+                }
+            }
+        }
+    }
+    games
+}
+
+fn normalize(name: &str) -> String {
+    name.to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect()
+}
+
 #[tauri::command]
 fn scan_games() -> Vec<Game> {
-    let mut games = scan_steam();
-    games.extend(scan_epic());
+    let mut all = scan_steam();
+    all.extend(scan_epic());
+    all.extend(scan_registry());
+    all.extend(scan_riot_folders());
+    all.extend(scan_local_folders());
+
+    // One entry per game: platform installs win over plain local folders,
+    // and the same install folder is never listed twice.
+    all.sort_by_key(|g| if g.platform == "Local" { 1 } else { 0 });
+    let mut seen_names: HashSet<String> = HashSet::new();
+    let mut seen_paths: HashSet<String> = HashSet::new();
+    let mut games: Vec<Game> = Vec::new();
+    for g in all {
+        let key = normalize(&g.name);
+        let path_key = g
+            .install_path
+            .as_deref()
+            .unwrap_or_default()
+            .to_lowercase()
+            .trim_end_matches('\\')
+            .to_string();
+        if seen_names.contains(&key) {
+            continue;
+        }
+        if !path_key.is_empty() && seen_paths.contains(&path_key) {
+            continue;
+        }
+        seen_names.insert(key);
+        if !path_key.is_empty() {
+            seen_paths.insert(path_key);
+        }
+        games.push(g);
+    }
     games.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
-    games.dedup_by(|a, b| a.name == b.name && a.platform == b.platform);
     games
 }
 
 #[tauri::command]
 fn launch_game(platform: String, launch_id: String) -> Result<(), String> {
-    let url = match platform.as_str() {
-        "Steam" => format!("steam://rungameid/{}", launch_id),
-        "Epic" => format!(
-            "com.epicgames.launcher://apps/{}?action=launch&silent=true",
-            launch_id
-        ),
-        _ => return Err(format!("Plataforma no soportada todavía: {}", platform)),
-    };
-    Command::new("cmd")
-        .args(["/C", "start", "", &url])
-        .spawn()
-        .map_err(|e| e.to_string())?;
+    match platform.as_str() {
+        "Steam" => {
+            let url = format!("steam://rungameid/{}", launch_id);
+            Command::new("cmd")
+                .args(["/C", "start", "", &url])
+                .spawn()
+                .map_err(|e| e.to_string())?;
+        }
+        "Epic" => {
+            let url = format!(
+                "com.epicgames.launcher://apps/{}?action=launch&silent=true",
+                launch_id
+            );
+            Command::new("cmd")
+                .args(["/C", "start", "", &url])
+                .spawn()
+                .map_err(|e| e.to_string())?;
+        }
+        // GOG, Ubisoft, EA, Battle.net, Riot, Xbox, Local: launch_id is the .exe
+        _ => {
+            let exe = PathBuf::from(&launch_id);
+            if !exe.exists() {
+                return Err(format!("No se encontró el ejecutable: {}", launch_id));
+            }
+            let mut cmd = Command::new(&exe);
+            if let Some(dir) = exe.parent() {
+                cmd.current_dir(dir);
+            }
+            cmd.spawn().map_err(|e| e.to_string())?;
+        }
+    }
     Ok(())
 }
 

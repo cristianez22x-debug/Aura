@@ -38,20 +38,24 @@ for (const g of GAMES) Object.assign(g, META[g.name] || { session: 60, moods: []
 const $ = (id) => document.getElementById(id);
 const state = { view: "inicio", platform: "", query: "", status: "", current: null };
 
-const platforms = [...new Set(GAMES.flatMap((g) => g.platforms))];
 const filtersBox = $("platformFilters");
-for (const p of ["Todas", ...platforms]) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "chip" + (p === "Todas" ? " active" : "");
-  b.textContent = p;
-  b.addEventListener("click", () => {
-    state.platform = p === "Todas" ? "" : p;
-    for (const c of filtersBox.children) c.classList.toggle("active", c === b);
-    render();
-  });
-  filtersBox.appendChild(b);
+function buildFilters() {
+  const platforms = [...new Set(GAMES.flatMap((g) => g.platforms))].sort();
+  filtersBox.innerHTML = "";
+  for (const p of ["Todas", ...platforms]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + ((p === "Todas" && !state.platform) || p === state.platform ? " active" : "");
+    b.textContent = p;
+    b.addEventListener("click", () => {
+      state.platform = p === "Todas" ? "" : p;
+      for (const c of filtersBox.children) c.classList.toggle("active", c === b);
+      render();
+    });
+    filtersBox.appendChild(b);
+  }
 }
+buildFilters();
 
 function coverStyle(g) {
   return `background:linear-gradient(160deg, ${g.hue[0]}, ${g.hue[1]})`;
@@ -102,10 +106,12 @@ function filtered() {
 
 function renderHero() {
   const g = GAMES.find((x) => x.appid && x.status === "jugando") || GAMES[0];
+  if (!g) return;
   const hero = $("hero");
-  hero.style.backgroundImage =
-    `linear-gradient(90deg, rgba(5,7,18,.88) 22%, rgba(5,7,18,.25) 65%, transparent),` +
-    `url(https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/library_hero.jpg)`;
+  const art = heroURL(g);
+  hero.style.backgroundImage = art
+    ? `linear-gradient(90deg, rgba(5,7,18,.88) 22%, rgba(5,7,18,.25) 65%, transparent),url(${art})`
+    : `linear-gradient(120deg, ${g.hue[0]}, ${g.hue[1]})`;
   hero.innerHTML = `
     <div class="hero-text">
       <p class="hero-kicker">▶ Seguir jugando · ${g.platforms.join(" · ")}</p>
@@ -269,20 +275,31 @@ render();
   try {
     const found = await invoke("scan_games");
     if (!found || !found.length) {
-      toast("Nexo no encontró juegos de Steam o Epic instalados todavía.");
+      toast("Nexo no encontró juegos instalados todavía.");
       return;
     }
+    const HUES = {
+      Steam: ["#10233f", "#2a6db0"], Epic: ["#1a1a1a", "#555"], GOG: ["#2a0a3a", "#8e44ad"],
+      Ubisoft: ["#062a3a", "#1abc9c"], EA: ["#3a0a0a", "#e74c3c"], "Battle.net": ["#0a1a3a", "#00aeff"],
+      Riot: ["#3a0a12", "#ff4655"], Xbox: ["#0a2a12", "#52b043"], Local: ["#2a2110", "#c9a227"],
+    };
     GAMES.length = 0;
     for (const g of found) {
       GAMES.push({
         name: g.name, platforms: [g.platform], appid: g.appid || undefined,
         launchId: g.launch_id, genre: "—", hours: 0, status: "pendiente",
-        last: "—", fav: false, hue: ["#141830", "#2a3060"],
-        desc: `Instalado desde ${g.platform}.`, session: 60, moods: [],
+        last: "—", fav: false, hue: HUES[g.platform] || ["#141830", "#2a3060"],
+        desc: g.install_path ? `Instalado en ${g.install_path}` : `Instalado desde ${g.platform}.`,
+        session: 60, moods: [],
       });
     }
+    state.platform = "";
+    buildFilters();
     renderHero(); render();
-    toast(`⬡ Nexo encontró ${found.length} juegos instalados.`);
+    const counts = {};
+    for (const g of found) counts[g.platform] = (counts[g.platform] || 0) + 1;
+    const detail = Object.entries(counts).map(([p, n]) => `${p} ${n}`).join(" · ");
+    toast(`⬡ Nexo encontró ${found.length} juegos: ${detail}`);
   } catch (e) {
     toast("No se pudo escanear tu biblioteca.");
   }
