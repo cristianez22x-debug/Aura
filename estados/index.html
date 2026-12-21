@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estados con alma — Tu frase, lista para WhatsApp</title>
+<meta name="description" content="Convertí una frase en un estado vertical 1080×1920 con tipografía cuidada y fondos con clima, listo para subir a WhatsApp.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">✨ Estados <span>con alma</span></div>
+  <p>Tu frase, lista para el estado de WhatsApp.</p>
+</header>
+
+<main class="layout">
+  <section class="panel controls" aria-label="Controles">
+    <label class="field">
+      <span>Tu frase</span>
+      <textarea id="phrase" rows="3" maxlength="180" placeholder="Escribí algo que merezca ser leído…">Rompo el hielo, veo la luz.</textarea>
+    </label>
+
+    <div class="row">
+      <label class="field grow">
+        <span>Ánimo</span>
+        <select id="mood">
+          <option value="noche">🌙 Noche</option>
+          <option value="amor">❤️ Amor</option>
+          <option value="duelo">🕊️ Duelo</option>
+          <option value="motivacion">🔥 Motivación</option>
+          <option value="humor">😄 Humor</option>
+          <option value="musica">🎵 Música</option>
+        </select>
+      </label>
+      <button id="randomPhrase" class="btn ghost align-end" type="button">🎲 Otra frase</button>
+    </div>
+
+    <fieldset class="field">
+      <legend>Fondo con clima</legend>
+      <div id="themes" class="swatches" role="radiogroup" aria-label="Fondo"></div>
+    </fieldset>
+
+    <label class="field">
+      <span>Foto propia de fondo (opcional)</span>
+      <input id="photo" type="file" accept="image/*">
+    </label>
+    <button id="clearPhoto" class="btn ghost small hidden" type="button">Quitar foto y usar el clima</button>
+
+    <div class="row">
+      <label class="field grow">
+        <span>Tipografía</span>
+        <select id="font">
+          <option value="gotica">Gótica elegante</option>
+          <option value="industrial">Industrial</option>
+          <option value="manuscrita">Manuscrita</option>
+          <option value="minimal">Minimal</option>
+        </select>
+      </label>
+      <label class="field grow">
+        <span>Posición</span>
+        <select id="position">
+          <option value="centro">Centro</option>
+          <option value="arriba">Arriba</option>
+          <option value="abajo">Abajo</option>
+        </select>
+      </label>
+    </div>
+
+    <label class="field">
+      <span>Tamaño del texto</span>
+      <input id="size" type="range" min="60" max="140" value="100">
+    </label>
+
+    <label class="field">
+      <span>Tu firma</span>
+      <input id="signature" type="text" maxlength="40" placeholder="@tuusuario o tu nombre">
+    </label>
+
+    <div class="actions">
+      <button id="download" class="btn primary" type="button">⬇️ Descargar estado 1080×1920</button>
+      <button id="copyPhrase" class="btn ghost" type="button">Copiar frase</button>
+    </div>
+    <p class="hint">Descargá la imagen y subila a WhatsApp → Estados. Todo se genera en tu navegador: tu foto y tus frases no salen de tu dispositivo.</p>
+  </section>
+
+  <section class="panel preview" aria-label="Vista previa">
+    <div class="phone">
+      <canvas id="canvas" width="1080" height="1920"></canvas>
+    </div>
+    <p class="hint center">Vista previa en formato estado (9:16)</p>
+  </section>
+</main>
+
+<footer>
+  <p>Hecho con ✨ por Cristian y Muse · <a href="https://cristianez22x-debug.github.io/Aura/">Aura Studio</a></p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
