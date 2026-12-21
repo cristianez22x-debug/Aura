@@ -3,18 +3,18 @@
 // Demo library for the Nexo desktop prototype. The real app will detect
 // installed games from Steam, Epic, GOG, Xbox and more on Windows.
 const GAMES = [
-  { name: "Hades II", platforms: ["Steam"], genre: "Roguelike", hours: 42, status: "jugando", last: "Hoy", fav: true, hue: ["#3a0a6e", "#b5179e"], desc: "Descendé al inframundo como la Princesa de los Muertos." },
-  { name: "Elden Ring", platforms: ["Steam"], genre: "Acción RPG", hours: 118, status: "jugando", last: "Ayer", fav: true, hue: ["#2b2110", "#c9a227"], desc: "Levantate, Sinluz, y reclamá el Anillo de Elden." },
-  { name: "Fortnite", platforms: ["Epic"], genre: "Battle Royale", hours: 260, status: "jugando", last: "Hoy", fav: false, hue: ["#123a8e", "#4cc9f0"], desc: "Construí, peleá y sé el último en pie." },
-  { name: "The Witcher 3", platforms: ["GOG", "Steam"], genre: "RPG", hours: 96, status: "terminado", last: "Marzo", fav: true, hue: ["#0b2118", "#3f7d53"], desc: "Geralt de Rivia busca a la niña de la profecía." },
-  { name: "Stardew Valley", platforms: ["Steam"], genre: "Simulación", hours: 74, status: "jugando", last: "Hace 3 días", fav: false, hue: ["#17452f", "#e8d28a"], desc: "Tu granja, tu pueblo, tu ritmo." },
-  { name: "Alan Wake 2", platforms: ["Epic"], genre: "Terror", hours: 9, status: "pendiente", last: "—", fav: false, hue: ["#05060f", "#5d7a94"], desc: "Un escritor atrapado en su propia historia oscura." },
-  { name: "Diablo IV", platforms: ["Battle.net"], genre: "ARPG", hours: 57, status: "jugando", last: "Hace 2 días", fav: false, hue: ["#20060a", "#d95d39"], desc: "Santuario te necesita contra Lilith." },
-  { name: "Valorant", platforms: ["Riot"], genre: "Shooter táctico", hours: 183, status: "jugando", last: "Ayer", fav: false, hue: ["#6e1423", "#ff4655"], desc: "Precisión, agentes y rondas al límite." },
-  { name: "Hollow Knight", platforms: ["Steam", "GOG"], genre: "Metroidvania", hours: 38, status: "terminado", last: "Enero", fav: true, hue: ["#10142e", "#7fb4d8"], desc: "Explorá las ruinas de Hallownest." },
-  { name: "Forza Horizon 5", platforms: ["Xbox"], genre: "Carreras", hours: 31, status: "pendiente", last: "—", fav: false, hue: ["#8e3a5b", "#e8975a"], desc: "El festival de carreras definitivo en México." },
-  { name: "Cyberpunk 2077", platforms: ["GOG"], genre: "RPG", hours: 64, status: "jugando", last: "Hace 5 días", fav: false, hue: ["#3a2a00", "#fcee0a"], desc: "Night City nunca duerme." },
-  { name: "Celeste", platforms: ["itch.io", "Steam"], genre: "Plataformas", hours: 14, status: "terminado", last: "Febrero", fav: false, hue: ["#14406e", "#e897b0"], desc: "Escalá la montaña, enfrentá tus miedos." },
+  { name: "Hades II", appid: 1145350, platforms: ["Steam"], genre: "Roguelike", hours: 42, status: "jugando", last: "Hoy", fav: true, hue: ["#3a0a6e", "#b5179e"], desc: "Descendé al inframundo como la Princesa de los Muertos." },
+  { name: "Elden Ring", appid: 1245620, platforms: ["Steam"], genre: "Acción RPG", hours: 118, status: "jugando", last: "Ayer", fav: true, hue: ["#2b2110", "#c9a227"], desc: "Levantate, Sinluz, y reclamá el Anillo de Elden." },
+  { name: "Fortnite", icon: "🚌", platforms: ["Epic"], genre: "Battle Royale", hours: 260, status: "jugando", last: "Hoy", fav: false, hue: ["#123a8e", "#4cc9f0"], desc: "Construí, peleá y sé el último en pie." },
+  { name: "The Witcher 3", appid: 292030, platforms: ["GOG", "Steam"], genre: "RPG", hours: 96, status: "terminado", last: "Marzo", fav: true, hue: ["#0b2118", "#3f7d53"], desc: "Geralt de Rivia busca a la niña de la profecía." },
+  { name: "Stardew Valley", appid: 413150, platforms: ["Steam"], genre: "Simulación", hours: 74, status: "jugando", last: "Hace 3 días", fav: false, hue: ["#17452f", "#e8d28a"], desc: "Tu granja, tu pueblo, tu ritmo." },
+  { name: "Alan Wake 2", icon: "🔦", platforms: ["Epic"], genre: "Terror", hours: 9, status: "pendiente", last: "—", fav: false, hue: ["#05060f", "#5d7a94"], desc: "Un escritor atrapado en su propia historia oscura." },
+  { name: "Diablo IV", icon: "🔥", platforms: ["Battle.net"], genre: "ARPG", hours: 57, status: "jugando", last: "Hace 2 días", fav: false, hue: ["#20060a", "#d95d39"], desc: "Santuario te necesita contra Lilith." },
+  { name: "Valorant", icon: "🎯", platforms: ["Riot"], genre: "Shooter táctico", hours: 183, status: "jugando", last: "Ayer", fav: false, hue: ["#6e1423", "#ff4655"], desc: "Precisión, agentes y rondas al límite." },
+  { name: "Hollow Knight", appid: 367520, platforms: ["Steam", "GOG"], genre: "Metroidvania", hours: 38, status: "terminado", last: "Enero", fav: true, hue: ["#10142e", "#7fb4d8"], desc: "Explorá las ruinas de Hallownest." },
+  { name: "Forza Horizon 5", appid: 1551360, platforms: ["Xbox"], genre: "Carreras", hours: 31, status: "pendiente", last: "—", fav: false, hue: ["#8e3a5b", "#e8975a"], desc: "El festival de carreras definitivo en México." },
+  { name: "Cyberpunk 2077", appid: 1091500, platforms: ["GOG"], genre: "RPG", hours: 64, status: "jugando", last: "Hace 5 días", fav: false, hue: ["#3a2a00", "#fcee0a"], desc: "Night City nunca duerme." },
+  { name: "Celeste", appid: 504230, platforms: ["itch.io", "Steam"], genre: "Plataformas", hours: 14, status: "terminado", last: "Febrero", fav: false, hue: ["#14406e", "#e897b0"], desc: "Escalá la montaña, enfrentá tus miedos." },
 ];
 
 // Session length (minutes for a satisfying session) and mood tags per game.
@@ -56,12 +56,21 @@ function coverStyle(g) {
   return `background:linear-gradient(160deg, ${g.hue[0]}, ${g.hue[1]})`;
 }
 
+function coverHTML(g) {
+  if (g.appid) {
+    return `<img class="cover-img" loading="lazy" alt="Portada de ${g.name}"
+      src="https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/library_600x900.jpg"
+      onerror="this.remove()">`;
+  }
+  return `<span class="cover-icon">${g.icon || "🎮"}</span><span class="cover-name">${g.name}</span>`;
+}
+
 function card(g, wide) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "card";
   b.innerHTML = `
-    <div class="cover" style="${coverStyle(g)}">${g.name}</div>
+    <div class="cover" style="${coverStyle(g)}">${coverHTML(g)}</div>
     <div class="card-body">
       <div class="name">${g.fav ? "⭐ " : ""}${g.name}</div>
       <p class="meta">${g.platforms.map((p) => `<span class="badge">${p}</span>`).join("")}</p>
@@ -78,6 +87,22 @@ function filtered() {
     (!state.status || g.status === state.status) &&
     (!state.query || g.name.toLowerCase().includes(state.query)) &&
     (state.view !== "favoritos" || g.fav));
+}
+
+function renderHero() {
+  const g = GAMES.find((x) => x.appid && x.status === "jugando") || GAMES[0];
+  const hero = $("hero");
+  hero.style.backgroundImage =
+    `linear-gradient(90deg, rgba(5,7,18,.88) 22%, rgba(5,7,18,.25) 65%, transparent),` +
+    `url(https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/library_hero.jpg)`;
+  hero.innerHTML = `
+    <div class="hero-text">
+      <p class="hero-kicker">▶ Seguir jugando · ${g.platforms.join(" · ")}</p>
+      <h1>${g.name}</h1>
+      <p>${g.desc}</p>
+      <button class="btn play hero-play" type="button">▶ Jugar ahora</button>
+    </div>`;
+  hero.querySelector(".hero-play").addEventListener("click", () => openGame(g));
 }
 
 function render() {
@@ -106,8 +131,10 @@ function toast(msg) {
 
 function openGame(g) {
   state.current = g;
-  $("modalCover").style.cssText = coverStyle(g);
-  $("modalCover").textContent = g.name;
+  $("modalCover").style.cssText = coverStyle(g) + (g.appid
+    ? `;background-image:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.72)),url(https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/library_hero.jpg);background-size:cover;background-position:center`
+    : "");
+  $("modalCover").textContent = g.appid ? "" : `${g.icon || "🎮"} ${g.name}`;
   $("modalTitle").textContent = g.name;
   $("modalMeta").textContent = `${g.genre} · ${g.hours} horas · ${g.status} · Última vez: ${g.last}`;
   $("modalDesc").textContent = g.desc;
@@ -209,4 +236,5 @@ $("pickBtn").addEventListener("click", () => {
   box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
 
+renderHero();
 render();
