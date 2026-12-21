@@ -17,6 +17,23 @@ const GAMES = [
   { name: "Celeste", platforms: ["itch.io", "Steam"], genre: "Plataformas", hours: 14, status: "terminado", last: "Febrero", fav: false, hue: ["#14406e", "#e897b0"], desc: "Escalá la montaña, enfrentá tus miedos." },
 ];
 
+// Session length (minutes for a satisfying session) and mood tags per game.
+const META = {
+  "Hades II": { session: 30, moods: ["adrenalina", "cansado"] },
+  "Elden Ring": { session: 90, moods: ["historia", "adrenalina"] },
+  "Fortnite": { session: 25, moods: ["competir", "reir", "cansado"] },
+  "The Witcher 3": { session: 120, moods: ["historia", "relax"] },
+  "Stardew Valley": { session: 40, moods: ["relax", "cansado", "reir"] },
+  "Alan Wake 2": { session: 75, moods: ["historia"] },
+  "Diablo IV": { session: 45, moods: ["adrenalina", "cansado"] },
+  "Valorant": { session: 40, moods: ["competir", "adrenalina"] },
+  "Hollow Knight": { session: 60, moods: ["historia", "relax"] },
+  "Forza Horizon 5": { session: 30, moods: ["relax", "reir", "cansado"] },
+  "Cyberpunk 2077": { session: 90, moods: ["historia"] },
+  "Celeste": { session: 35, moods: ["relax", "historia"] },
+};
+for (const g of GAMES) Object.assign(g, META[g.name] || { session: 60, moods: [] });
+
 const $ = (id) => document.getElementById(id);
 const state = { view: "inicio", platform: "", query: "", status: "", current: null };
 
@@ -124,5 +141,72 @@ for (const nav of document.querySelectorAll(".nav")) {
 }
 $("search").addEventListener("input", (e) => { state.query = e.target.value.trim().toLowerCase(); render(); });
 $("statusFilter").addEventListener("change", (e) => { state.status = e.target.value; render(); });
+
+
+    // --- "¿Qué juego hoy?" recommender ---
+const TIMES = [
+  { id: 20, label: "20 minutos" },
+  { id: 60, label: "1 hora" },
+  { id: 150, label: "2 horas o más" },
+  { id: 999, label: "Toda la noche 🌙" },
+];
+const MOODS = [
+  { id: "cansado", label: "😴 Cansado post-turno" },
+  { id: "historia", label: "📖 Ganas de historia" },
+  { id: "adrenalina", label: "⚡ Adrenalina" },
+  { id: "relax", label: "🌿 Relax" },
+  { id: "competir", label: "🏆 Competir" },
+  { id: "reir", label: "😄 Reírme un rato" },
+];
+const pick = { time: 60, mood: "cansado" };
+
+function chipRow(boxId, items, key) {
+  const box = $(boxId);
+  for (const item of items) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (pick[key] === item.id ? " active" : "");
+    b.textContent = item.label;
+    b.addEventListener("click", () => {
+      pick[key] = item.id;
+      for (const c of box.children) c.classList.toggle("active", c === b);
+    });
+    box.appendChild(b);
+  }
+}
+chipRow("timeChips", TIMES, "time");
+chipRow("moodChips", MOODS, "mood");
+
+function score(g) {
+  let s = 0;
+  const reasons = [];
+  if (g.moods.includes(pick.mood)) { s += 50; reasons.push("encaja con tu ánimo"); }
+  if (g.session <= pick.time) { s += 30; reasons.push(`sesión de ~${g.session} min, entra en tu tiempo`); }
+  else if (g.session <= pick.time * 1.6) { s += 8; reasons.push("un poco largo, pero vale la pena"); }
+  else { s -= 25; }
+  if (g.status === "jugando") { s += 14; reasons.push("ya lo venís jugando"); }
+  if (g.status === "pendiente") { s += 6; reasons.push("lo tenés pendiente, buen momento para empezarlo"); }
+  if (g.fav) { s += 8; reasons.push("es de tus favoritos"); }
+  if (pick.mood === "cansado" && g.session > 75) s -= 20;
+  return { s, reason: reasons.slice(0, 2).join(" · ") };
+}
+
+$("pickBtn").addEventListener("click", () => {
+  const ranked = GAMES
+    .map((g) => ({ g, ...score(g) }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 3);
+  const box = $("picks");
+  box.innerHTML = "";
+  ranked.forEach(({ g, reason }, i) => {
+    const c = card(g, true);
+    const r = document.createElement("p");
+    r.className = "reason";
+    r.textContent = `${i === 0 ? "🥇" : i === 1 ? "🥈" : "🥉"} ${reason}`;
+    c.querySelector(".card-body").appendChild(r);
+    box.appendChild(c);
+  });
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+});
 
 render();

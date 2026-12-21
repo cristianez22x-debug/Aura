@@ -42,4 +42,9 @@ h2{font-family:Georgia,serif;font-weight:600;margin:26px 0 14px}
 .modal-actions{display:flex;gap:10px;margin:16px 0 6px}
 .btn{border-radius:12px;padding:13px 22px;font-size:16px;cursor:pointer;border:1px solid var(--border);background:var(--panel2);color:var(--text)}
 .btn.play{background:linear-gradient(135deg,var(--accent),#d98a3d);color:#241a05;font-weight:750;border:0;flex:1}
+.picker{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--border);border-radius:var(--radius);padding:6px 20px 20px;margin-top:18px}
+.pick-row{display:flex;align-items:center;gap:14px;margin:12px 0;flex-wrap:wrap}
+.pick-row>span{color:var(--muted);font-size:12px;letter-spacing:.1em;text-transform:uppercase;width:58px}
+.pick-btn{width:100%;margin:6px 0 4px}
+.reason{color:var(--accent);font-size:13px;margin:6px 0 0;line-height:1.45}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent);color:var(--text);padding:13px 20px;border-radius:999px;z-index:30;box-shadow:0 16px 40px rgba(0,0,0,.5)}
