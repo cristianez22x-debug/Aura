@@ -76,10 +76,32 @@
       <input id="signature" type="text" maxlength="40" placeholder="@tuusuario o tu nombre">
     </label>
 
+    <div class="row">
+      <label class="field grow">
+        <span>Duración del video</span>
+        <select id="duration">
+          <option value="5">5 segundos</option>
+          <option value="10" selected>10 segundos</option>
+          <option value="15">15 segundos</option>
+        </select>
+      </label>
+      <label class="field grow">
+        <span>Animación</span>
+        <select id="animation">
+          <option value="lineas">Línea por línea</option>
+          <option value="palabras">Palabra por palabra</option>
+          <option value="respiro">Respiro suave</option>
+        </select>
+      </label>
+    </div>
+
     <div class="actions">
       <button id="download" class="btn primary" type="button">⬇️ Descargar estado 1080×1920</button>
+      <button id="downloadVideo" class="btn primary alt" type="button">🎬 Descargar estado animado en video</button>
+      <button id="previewAnim" class="btn ghost" type="button">▶️ Ver animación</button>
       <button id="copyPhrase" class="btn ghost" type="button">Copiar frase</button>
     </div>
+    <p id="videoStatus" class="hint hidden" role="status"></p>
     <p class="hint">Descargá la imagen y subila a WhatsApp → Estados. Todo se genera en tu navegador: tu foto y tus frases no salen de tu dispositivo.</p>
   </section>
 

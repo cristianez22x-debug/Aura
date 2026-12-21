@@ -112,7 +112,7 @@ function rng(seed) {
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
 
-function drawBackground() {
+function drawBackground(time = 0) {
   const t = state.theme;
   if (state.photo) {
     const img = state.photo;
@@ -140,7 +140,11 @@ function drawBackground() {
   const rand = rng(state.seed + t.id.length * 131);
   if (t.deco === "stars" || t.deco === "snow" || t.deco === "embers") {
     for (let i = 0; i < 160; i++) {
-      const x = rand() * W, y = rand() * H, r = 1 + rand() * 3.2;
+      const drift = t.deco === "stars" ? Math.sin(time * 0.9 + i) * 6
+        : ((time * (t.deco === "embers" ? -46 : 52) + i * 37) % (H + 80));
+      const x = rand() * W;
+      const y = t.deco === "stars" ? rand() * H + drift : (rand() * H + drift + H) % H;
+      const r = 1 + rand() * 3.2;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fillStyle = t.deco === "embers"
@@ -152,7 +156,9 @@ function drawBackground() {
     ctx.strokeStyle = "rgba(210,230,245,0.35)";
     ctx.lineWidth = 2;
     for (let i = 0; i < 130; i++) {
-      const x = rand() * W, y = rand() * H, len = 26 + rand() * 60;
+      const x = rand() * W;
+      const y = (rand() * H + time * 620 + i * 53) % H;
+      const len = 26 + rand() * 60;
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.lineTo(x - len * 0.18, y + len);
@@ -185,10 +191,13 @@ function wrapText(text, maxWidth) {
   return lines;
 }
 
-function draw() {
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const easeOut = (v) => 1 - Math.pow(1 - clamp01(v), 3);
+
+function draw(progress = 1, time = 0) {
   const t = state.theme;
   const font = FONTS[els.font.value];
-  drawBackground();
+  drawBackground(time);
 
   const raw = els.phrase.value.trim() || "Tu frase acá";
   const text = font.transform(raw);
@@ -215,10 +224,36 @@ function draw() {
   ctx.shadowBlur = state.photo || t.id !== "papel" ? 18 : 0;
   ctx.shadowOffsetY = 4;
   ctx.fillStyle = state.photo ? "#ffffff" : t.text;
-  for (const line of lines) {
-    ctx.fillText(line, W / 2, y);
+  const anim = ($("animation") || {}).value || "lineas";
+  const revealEnd = 0.72; // phrase fully visible by 72% of the clip
+  lines.forEach((line, i) => {
+    let alpha = 1, dy = 0;
+    if (progress < 1) {
+      if (anim === "respiro") {
+        alpha = easeOut(progress / 0.35);
+        dy = Math.sin(time * 1.4) * 10;
+      } else if (anim === "palabras") {
+        const words = line.split(" ");
+        const totalWords = lines.join(" ").split(" ").length;
+        const before = lines.slice(0, i).join(" ").split(" ").filter(Boolean).length;
+        const shown = words.filter((_, wi) =>
+          easeOut((progress / revealEnd) * totalWords - (before + wi)) > 0.15);
+        alpha = 1;
+        ctx.globalAlpha = 1;
+        ctx.fillText(shown.join(" "), W / 2, y);
+        y += lineHeight;
+        return;
+      } else {
+        const local = easeOut((progress / revealEnd) * lines.length - i);
+        alpha = local;
+        dy = (1 - local) * 46;
+      }
+    }
+    ctx.globalAlpha = alpha;
+    ctx.fillText(line, W / 2, y + dy);
+    ctx.globalAlpha = 1;
     y += lineHeight;
-  }
+  });
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
   try { ctx.letterSpacing = "0px"; } catch (e) { /* ignore */ }
@@ -226,14 +261,16 @@ function draw() {
   // Accent rule under the phrase
   const ruleY = centerY + blockH / 2 + 56;
   ctx.fillStyle = t.accent;
+  ctx.globalAlpha = easeOut((progress - 0.55) / 0.25);
   ctx.fillRect(W / 2 - 70, ruleY, 140, 5);
+  ctx.globalAlpha = 1;
 
   // Signature
   const sig = els.signature.value.trim();
   if (sig) {
     ctx.font = `500 44px ${FONTS.minimal.family}`;
     ctx.fillStyle = state.photo ? "rgba(255,255,255,0.92)" : t.text;
-    ctx.globalAlpha = 0.9;
+    ctx.globalAlpha = 0.9 * easeOut((progress - 0.68) / 0.25);
     ctx.fillText(sig, W / 2, H - 130);
     ctx.globalAlpha = 1;
   }
@@ -330,6 +367,74 @@ $("copyPhrase").addEventListener("click", async (ev) => {
     ev.target.textContent = "¡Copiada! ✓";
     setTimeout(() => { ev.target.textContent = "Copiar frase"; }, 1800);
   } catch (e) { /* clipboard unavailable */ }
+});
+
+// --- Animated video status ---
+let animating = false;
+
+function playAnimation(durationSec, onFrame) {
+  return new Promise((resolve) => {
+    const start = performance.now();
+    function frame(now) {
+      const elapsed = (now - start) / 1000;
+      const progress = clamp01(elapsed / durationSec);
+      draw(progress, elapsed);
+      if (onFrame) onFrame(progress);
+      if (progress < 1) requestAnimationFrame(frame);
+      else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+$("previewAnim").addEventListener("click", async () => {
+  if (animating) return;
+  animating = true;
+  await playAnimation(Number($("duration").value));
+  draw();
+  animating = false;
+});
+
+$("downloadVideo").addEventListener("click", async (ev) => {
+  if (animating) return;
+  const status = $("videoStatus");
+  const show = (msg) => { status.textContent = msg; status.classList.remove("hidden"); };
+  if (!canvas.captureStream || typeof MediaRecorder === "undefined") {
+    show("Tu navegador no permite exportar video desde acá. Probá con Chrome o Safari actualizado; la imagen sí podés descargarla.");
+    return;
+  }
+  const mime = ["video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
+    .find((m) => MediaRecorder.isTypeSupported(m));
+  if (!mime) {
+    show("Tu navegador no soporta grabar el video. Probá con Chrome actualizado.");
+    return;
+  }
+  animating = true;
+  ev.target.disabled = true;
+  const duration = Number($("duration").value);
+  const stream = canvas.captureStream(30);
+  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
+  const chunks = [];
+  recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  const stopped = new Promise((res) => { recorder.onstop = res; });
+  recorder.start(250);
+  await playAnimation(duration, (p) =>
+    show(`🎬 Generando tu estado animado… ${Math.round(p * 100)}% (tarda lo que dura el video)`));
+  recorder.stop();
+  await stopped;
+  draw();
+  const ext = mime.startsWith("video/mp4") ? "mp4" : "webm";
+  const blob = new Blob(chunks, { type: mime });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `estado-con-alma.${ext}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  show(ext === "mp4"
+    ? "✅ Video listo: subilo a WhatsApp → Estados."
+    : "✅ Video listo en formato WebM. Si WhatsApp no lo acepta, probá desde Chrome en Android o convertilo a MP4.");
+  ev.target.disabled = false;
+  animating = false;
 });
 
 restore();
