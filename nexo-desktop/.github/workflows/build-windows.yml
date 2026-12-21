@@ -1,0 +1,34 @@
+name: Nexo Windows
+
+on:
+  push:
+    paths:
+      - "nexo-desktop/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: nexo-desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Generar ícono
+        shell: pwsh
+        run: |
+          pip install pillow
+          python -c "from PIL import Image, ImageDraw; img=Image.new('RGBA',(256,256),(16,20,46,255)); d=ImageDraw.Draw(img); d.regular_polygon((128,128,105),6,fill=(232,179,75,255)); d.regular_polygon((128,128,62),6,fill=(16,20,46,255)); img.save('src-tauri/icons/icon.ico',sizes=[(256,256),(128,128),(64,64),(32,32),(16,16)]); img.save('src-tauri/icons/icon.png')"
+      - name: Instalar Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Compilar Nexo
+        run: cargo tauri build
+      - name: Subir instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexo-instalador-windows
+          path: nexo-desktop/src-tauri/target/release/bundle/nsis/*.exe

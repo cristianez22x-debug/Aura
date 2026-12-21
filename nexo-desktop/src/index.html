@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexo — Todos tus juegos, en uno</title>
+<meta name="description" content="Nexo compila tus juegos de Steam, Epic, GOG, Xbox y más en un solo launcher. Prototipo de la versión de escritorio.">
+<link rel="stylesheet" href="styles.css?v=3">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">⬡ Nexo</div>
+    <p class="tagline">Todos tus juegos, en uno.</p>
+    <nav>
+      <button class="nav active" data-view="inicio" type="button">🏠 Inicio</button>
+      <button class="nav" data-view="biblioteca" type="button">🎮 Biblioteca</button>
+      <button class="nav" data-view="favoritos" type="button">⭐ Favoritos</button>
+    </nav>
+    <div class="platforms">
+      <h3>Plataformas</h3>
+      <div id="platformFilters"></div>
+    </div>
+    <p class="proto">Prototipo de la versión de escritorio.<br>La app final detectará tus juegos instalados automáticamente.</p>
+  </aside>
+
+  <main class="main">
+    <header class="toolbar">
+      <input id="search" type="search" placeholder="🔎 Buscar en tu biblioteca…">
+      <select id="statusFilter" aria-label="Estado">
+        <option value="">Todos los estados</option>
+        <option value="jugando">Jugando</option>
+        <option value="pendiente">Pendiente</option>
+        <option value="terminado">Terminado</option>
+      </select>
+    </header>
+
+    <section id="hero" class="hero" aria-label="Destacado"></section>
+
+    <section class="picker" aria-label="Qué juego hoy">
+      <h2>✨ ¿Qué juego hoy?</h2>
+      <p class="meta">Decime cuánto tiempo tenés y cómo llegás. Nexo elige por vos.</p>
+      <div class="pick-row"><span>Tiempo</span><div id="timeChips"></div></div>
+      <div class="pick-row"><span>Ánimo</span><div id="moodChips"></div></div>
+      <button id="pickBtn" class="btn play pick-btn" type="button">Elegí por mí</button>
+      <div id="picks" class="continue-row"></div>
+    </section>
+
+    <section id="continueSection">
+      <h2>▶ Seguir jugando</h2>
+      <div id="continueRow" class="continue-row"></div>
+    </section>
+
+    <section>
+      <h2 id="gridTitle">Tu biblioteca</h2>
+      <div id="grid" class="grid"></div>
+      <p id="empty" class="empty hidden">No hay juegos que coincidan. Probá con otro filtro.</p>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <button id="modalClose" class="close" type="button" aria-label="Cerrar">✕</button>
+    <div id="modalCover" class="modal-cover"></div>
+    <div class="modal-body">
+      <h2 id="modalTitle"></h2>
+      <p id="modalMeta" class="meta"></p>
+      <p id="modalDesc"></p>
+      <div class="modal-actions">
+        <button id="modalPlay" class="btn play" type="button">▶ Jugar</button>
+        <button id="modalFav" class="btn ghost" type="button">⭐ Favorito</button>
+      </div>
+      <p id="modalSources" class="meta"></p>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script src="app.js?v=3"></script>
+</body>
+</html>
