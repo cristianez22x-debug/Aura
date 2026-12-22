@@ -269,38 +269,49 @@ render();
 
 
 // --- Desktop bridge (Tauri): replace the demo library with real installed games ---
+const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+function loadFound(found) {
+  if (!found || !found.length) {
+    toast("Nexo no encontró juegos instalados todavía.");
+    return;
+  }
+  const HUES = {
+    Steam: ["#10233f", "#2a6db0"], Epic: ["#1a1a1a", "#555"], GOG: ["#2a0a3a", "#8e44ad"],
+    Ubisoft: ["#062a3a", "#1abc9c"], EA: ["#3a0a0a", "#e74c3c"], "Battle.net": ["#0a1a3a", "#00aeff"],
+    Riot: ["#3a0a12", "#ff4655"], Xbox: ["#0a2a12", "#52b043"], Local: ["#2a2110", "#c9a227"],
+  };
+  GAMES.length = 0;
+  for (const g of found) {
+    GAMES.push({
+      name: g.name, platforms: [g.platform], appid: g.appid || undefined,
+      launchId: g.launch_id, genre: "—", hours: 0, status: "pendiente",
+      last: "—", fav: false, hue: HUES[g.platform] || ["#141830", "#2a3060"],
+      desc: g.install_path ? `Instalado en ${g.install_path}` : `Instalado desde ${g.platform}.`,
+      session: 60, moods: [],
+    });
+  }
+  state.platform = "";
+  buildFilters();
+  renderHero(); render();
+  const counts = {};
+  for (const g of found) counts[g.platform] = (counts[g.platform] || 0) + 1;
+  const detail = Object.entries(counts).map(([p, n]) => `${p} ${n}`).join(" · ");
+  toast(`⬡ Nexo encontró ${found.length} juegos: ${detail}`);
+}
 (async () => {
-  const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
   if (!invoke) return;
   try {
-    const found = await invoke("scan_games");
-    if (!found || !found.length) {
-      toast("Nexo no encontró juegos instalados todavía.");
-      return;
-    }
-    const HUES = {
-      Steam: ["#10233f", "#2a6db0"], Epic: ["#1a1a1a", "#555"], GOG: ["#2a0a3a", "#8e44ad"],
-      Ubisoft: ["#062a3a", "#1abc9c"], EA: ["#3a0a0a", "#e74c3c"], "Battle.net": ["#0a1a3a", "#00aeff"],
-      Riot: ["#3a0a12", "#ff4655"], Xbox: ["#0a2a12", "#52b043"], Local: ["#2a2110", "#c9a227"],
-    };
-    GAMES.length = 0;
-    for (const g of found) {
-      GAMES.push({
-        name: g.name, platforms: [g.platform], appid: g.appid || undefined,
-        launchId: g.launch_id, genre: "—", hours: 0, status: "pendiente",
-        last: "—", fav: false, hue: HUES[g.platform] || ["#141830", "#2a3060"],
-        desc: g.install_path ? `Instalado en ${g.install_path}` : `Instalado desde ${g.platform}.`,
-        session: 60, moods: [],
-      });
-    }
-    state.platform = "";
-    buildFilters();
-    renderHero(); render();
-    const counts = {};
-    for (const g of found) counts[g.platform] = (counts[g.platform] || 0) + 1;
-    const detail = Object.entries(counts).map(([p, n]) => `${p} ${n}`).join(" · ");
-    toast(`⬡ Nexo encontró ${found.length} juegos: ${detail}`);
+    loadFound(await invoke("scan_games"));
   } catch (e) {
     toast("No se pudo escanear tu biblioteca.");
   }
 })();
+$("addFolder").addEventListener("click", async () => {
+  if (!invoke) { toast("En la app de escritorio podés agregar carpetas de cualquier disco."); return; }
+  try {
+    toast("Elegí la carpeta donde tenés tus juegos…");
+    loadFound(await invoke("add_scan_folder"));
+  } catch (e) {
+    if (String(e) !== "cancelado") toast("No se pudo agregar la carpeta.");
+  }
+});

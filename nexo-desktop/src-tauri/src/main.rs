@@ -47,12 +47,22 @@ fn steam_roots() -> Vec<PathBuf> {
         PathBuf::from(r"C:\Program Files (x86)\Steam"),
         PathBuf::from(r"C:\Program Files\Steam"),
     ];
-    // Steam or a library folder may live on any drive.
+    // Steam or a library folder may live on any drive, at any top folder.
     for drive in drives() {
-        for name in ["Steam", "SteamLibrary"] {
-            let p = drive.join(name);
-            if p.join("steamapps").exists() && !roots.contains(&p) {
-                roots.push(p);
+        let Ok(entries) = fs::read_dir(&drive) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() { continue; }
+            if path.join("steamapps").exists() && !roots.contains(&path) {
+                roots.push(path.clone());
+            }
+            if let Ok(children) = fs::read_dir(&path) {
+                for child in children.flatten() {
+                    let cp = child.path();
+                    if cp.is_dir() && cp.join("steamapps").exists() && !roots.contains(&cp) {
+                        roots.push(cp);
+                    }
+                }
             }
         }
     }
@@ -317,6 +327,190 @@ fn scan_local_folders() -> Vec<Game> {
     games
 }
 
+
+/// Folders that are never a game library.
+fn is_system_folder(name: &str) -> bool {
+    let n = name.to_lowercase();
+    [
+        "windows", "users", "programdata", "recovery", "$recycle.bin",
+        "system volume information", "perflogs", "documents and settings",
+        "msocache", "intel", "amd", "nvidia", "dell", "hp", "lenovo",
+        "common files", "windowsapps", "windows defender", "microsoft",
+        "google", "adobe", "mozilla", "java", "dotnet", "powershell",
+        "internet explorer", "windows media player", "windows nt",
+        "steam", "epic games launcher", "gog galaxy", "ubisoft game launcher",
+        "riot client", "battle.net", "ea desktop", "origin",
+    ]
+    .iter()
+    .any(|k| n == *k)
+}
+
+/// Markers typical of a game install (Unreal .pak, Unity _Data, etc.).
+fn has_game_markers(dir: &Path) -> bool {
+    let mut stack = vec![(dir.to_path_buf(), 0u32)];
+    while let Some((d, level)) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&d) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let fname = entry.file_name().to_string_lossy().to_lowercase();
+            if path.is_dir() {
+                if fname.ends_with("_data") || fname == "engine" || fname == "binaries" {
+                    return true;
+                }
+                if level < 3 {
+                    stack.push((path, level + 1));
+                }
+            } else if fname.ends_with(".pak")
+                || fname == "unityplayer.dll"
+                || fname.ends_with(".assets")
+                || fname.ends_with(".uasset")
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Decide whether a folder is a game and return its main executable.
+/// `strict` (Program Files) requires game markers or an exe named like the
+/// folder; loose mode (data drives, custom folders) accepts any sizable exe.
+fn game_candidate(dir: &Path, strict: bool) -> Option<PathBuf> {
+    let exe = find_main_exe(dir, 3)?;
+    let size = exe.metadata().map(|m| m.len()).unwrap_or(0);
+    if size < 300_000 {
+        return None;
+    }
+    if !strict {
+        return Some(exe);
+    }
+    let folder = normalize(&dir.file_name().unwrap_or_default().to_string_lossy());
+    let stem = normalize(&exe.file_stem().unwrap_or_default().to_string_lossy());
+    if (!stem.is_empty() && (folder.contains(&stem) || stem.contains(&folder)))
+        || has_game_markers(dir)
+    {
+        Some(exe)
+    } else {
+        None
+    }
+}
+
+fn push_candidate(games: &mut Vec<Game>, dir: &Path, platform: &str, strict: bool) -> bool {
+    let name = dir.file_name().unwrap_or_default().to_string_lossy().to_string();
+    if name.is_empty() || is_system_folder(&name) {
+        return false;
+    }
+    if let Some(exe) = game_candidate(dir, strict) {
+        games.push(exe_game(name, platform, exe, Some(dir.to_string_lossy().to_string())));
+        true
+    } else {
+        false
+    }
+}
+
+/// Deep scan: every folder on every drive (C:, E:, ...), two levels down,
+/// plus Program Files with stricter rules. This is what finds games that
+/// live outside Steam/Epic folders, wherever the user put them.
+fn scan_all_drives() -> Vec<Game> {
+    let mut games = Vec::new();
+    for drive in drives() {
+        let Ok(entries) = fs::read_dir(&drive) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            let nl = name.to_lowercase();
+            if nl == "program files" || nl == "program files (x86)" {
+                if let Ok(children) = fs::read_dir(&path) {
+                    for child in children.flatten() {
+                        let cp = child.path();
+                        if cp.is_dir() {
+                            push_candidate(&mut games, &cp, "Local", true);
+                        }
+                    }
+                }
+                continue;
+            }
+            if is_system_folder(&name) {
+                continue;
+            }
+            // The folder itself may be a game (E:\Elden Ring\...).
+            if push_candidate(&mut games, &path, "Local", false) {
+                continue;
+            }
+            // Or a container (E:\Mis juegos\Elden Ring\...).
+            if let Ok(children) = fs::read_dir(&path) {
+                for child in children.flatten() {
+                    let cp = child.path();
+                    if cp.is_dir() {
+                        push_candidate(&mut games, &cp, "Local", false);
+                    }
+                }
+            }
+        }
+    }
+    games
+}
+
+/// Folders the user added by hand, saved in %APPDATA%\Nexo\carpetas.txt.
+fn custom_folders_file() -> PathBuf {
+    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".into());
+    PathBuf::from(base).join("Nexo").join("carpetas.txt")
+}
+
+fn scan_custom_folders() -> Vec<Game> {
+    let mut games = Vec::new();
+    let Ok(text) = fs::read_to_string(custom_folders_file()) else { return games };
+    for line in text.lines() {
+        let root = PathBuf::from(line.trim());
+        if !root.is_dir() {
+            continue;
+        }
+        if push_candidate(&mut games, &root, "Local", false) {
+            continue;
+        }
+        if let Ok(children) = fs::read_dir(&root) {
+            for child in children.flatten() {
+                let cp = child.path();
+                if cp.is_dir() {
+                    push_candidate(&mut games, &cp, "Local", false);
+                }
+            }
+        }
+    }
+    games
+}
+
+/// Open the Windows folder picker, remember the folder and rescan.
+#[tauri::command]
+fn add_scan_folder() -> Result<Vec<Game>, String> {
+    let script = "Add-Type -AssemblyName System.Windows.Forms; \
+        $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+        $d.Description = 'Elegi la carpeta donde tenes tus juegos'; \
+        if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $d.SelectedPath }";
+    let output = Command::new("powershell")
+        .args(["-NoProfile", "-STA", "-Command", script])
+        .output()
+        .map_err(|e| e.to_string())?;
+    let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if chosen.is_empty() {
+        return Err("cancelado".into());
+    }
+    let file = custom_folders_file();
+    if let Some(parent) = file.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let mut existing = fs::read_to_string(&file).unwrap_or_default();
+    if !existing.lines().any(|l| l.trim().eq_ignore_ascii_case(&chosen)) {
+        existing.push_str(&chosen);
+        existing.push('\n');
+        fs::write(&file, existing).map_err(|e| e.to_string())?;
+    }
+    Ok(scan_games())
+}
+
 fn normalize(name: &str) -> String {
     name.to_lowercase()
         .chars()
@@ -331,6 +525,8 @@ fn scan_games() -> Vec<Game> {
     all.extend(scan_registry());
     all.extend(scan_riot_folders());
     all.extend(scan_local_folders());
+    all.extend(scan_custom_folders());
+    all.extend(scan_all_drives());
 
     // One entry per game: platform installs win over plain local folders,
     // and the same install folder is never listed twice.
@@ -401,7 +597,7 @@ fn launch_game(platform: String, launch_id: String) -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![scan_games, launch_game])
+        .invoke_handler(tauri::generate_handler![scan_games, launch_game, add_scan_folder])
         .run(tauri::generate_context!())
         .expect("error al iniciar Nexo");
 }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nexo — Todos tus juegos, en uno</title>
 <meta name="description" content="Nexo compila tus juegos de Steam, Epic, GOG, Xbox y más en un solo launcher. Prototipo de la versión de escritorio.">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <div class="app">
@@ -21,7 +21,8 @@
       <h3>Plataformas</h3>
       <div id="platformFilters"></div>
     </div>
-    <p class="proto">Prototipo de la versión de escritorio.<br>La app final detectará tus juegos instalados automáticamente.</p>
+    <button id="addFolder" class="btn ghost" type="button">＋ Agregar carpeta de juegos</button>
+    <p class="proto">Nexo busca en todos tus discos. Si algún juego sigue sin aparecer, agregá su carpeta a mano.</p>
   </aside>
 
   <main class="main">
@@ -78,6 +79,6 @@
 
 <div id="toast" class="toast hidden" role="status"></div>
 
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

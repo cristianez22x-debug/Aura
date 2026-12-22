@@ -1,6 +1,6 @@
 [package]
 name = "nexo"
-version = "0.2.0"
+version = "0.3.0"
 description = "Nexo — Todos tus juegos, en uno"
 edition = "2021"
 
