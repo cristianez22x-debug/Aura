@@ -96,8 +96,16 @@ function card(g, wide) {
   return b;
 }
 
+const hiddenGames = new Set(JSON.parse(localStorage.getItem("nexo-hidden") || "[]"));
+function gameKey(g) { return (g.name + "|" + (g.launchId || "")).toLowerCase(); }
+function updateHiddenBtn() {
+  const b = $("showHidden");
+  b.classList.toggle("hidden", hiddenGames.size === 0);
+  b.textContent = `👁 Mostrar ocultos (${hiddenGames.size})`;
+}
 function filtered() {
   return GAMES.filter((g) =>
+    !hiddenGames.has(gameKey(g)) &&
     (!state.platform || g.platforms.includes(state.platform)) &&
     (!state.status || g.status === state.status) &&
     (!state.query || g.name.toLowerCase().includes(state.query)) &&
@@ -134,7 +142,7 @@ function render() {
 
   const cont = $("continueRow");
   cont.innerHTML = "";
-  const recent = GAMES.filter((g) => g.status === "jugando").slice(0, 3);
+  const recent = GAMES.filter((g) => g.status === "jugando" && !hiddenGames.has(gameKey(g))).slice(0, 3);
   for (const g of recent) cont.appendChild(card(g, true));
   $("continueSection").classList.toggle("hidden", state.view !== "inicio");
 }
@@ -180,6 +188,23 @@ $("modalPlay").addEventListener("click", async () => {
     toast(`▶ En la app de escritorio, Nexo lanzaría ${g.name} desde ${g.platforms[0]}.`);
   }
 });
+$("modalHide").addEventListener("click", () => {
+  const g = state.current;
+  hiddenGames.add(gameKey(g));
+  localStorage.setItem("nexo-hidden", JSON.stringify([...hiddenGames]));
+  $("modal").classList.add("hidden");
+  updateHiddenBtn();
+  render();
+  toast(`🚫 ${g.name} quedó oculto. Podés traerlo de vuelta desde la barra lateral.`);
+});
+$("showHidden").addEventListener("click", () => {
+  hiddenGames.clear();
+  localStorage.removeItem("nexo-hidden");
+  updateHiddenBtn();
+  render();
+  toast("👁 Se muestran todos de nuevo.");
+});
+updateHiddenBtn();
 $("modalFav").addEventListener("click", () => {
   const g = state.current;
   g.fav = !g.fav;
@@ -247,7 +272,7 @@ function score(g) {
 }
 
 $("pickBtn").addEventListener("click", () => {
-  const ranked = GAMES
+  const ranked = GAMES.filter((g) => !hiddenGames.has(gameKey(g)))
     .map((g) => ({ g, ...score(g) }))
     .sort((a, b) => b.s - a.s)
     .slice(0, 3);

@@ -340,6 +340,17 @@ fn is_system_folder(name: &str) -> bool {
         "internet explorer", "windows media player", "windows nt",
         "steam", "epic games launcher", "gog galaxy", "ubisoft game launcher",
         "riot client", "battle.net", "ea desktop", "origin",
+        "discord", "spotify", "obs studio", "vlc", "winrar", "7-zip",
+        "notepad++", "visual studio code", "microsoft vs code", "chrome",
+        "google chrome", "mozilla firefox", "firefox", "opera", "brave",
+        "telegram desktop", "whatsapp", "zoom", "slack", "teams",
+        "microsoft teams", "office", "microsoft office", "libreoffice",
+        "photoshop", "adobe photoshop", "premiere", "after effects",
+        "blender", "audacity", "gimp", "itunes", "qbittorrent", "utorrent",
+        "anydesk", "teamviewer", "cpu-z", "gpu-z", "hwmonitor", "msi afterburner",
+        "geforce experience", "nvidia app", "amd software", "realtek",
+        "logitech", "razer", "corsair", "steelseries", "nodejs", "python",
+        "git", "github desktop", "steamtools", "wallpaper engine",
     ]
     .iter()
     .any(|k| n == *k)
@@ -372,27 +383,69 @@ fn has_game_markers(dir: &Path) -> bool {
     false
 }
 
+/// Folder stats used to tell a game apart from a regular program.
+fn folder_stats(dir: &Path) -> (u64, u32, bool) {
+    let mut total: u64 = 0;
+    let mut dlls: u32 = 0;
+    let mut content_dirs = false;
+    let mut seen = 0u32;
+    let mut stack = vec![(dir.to_path_buf(), 0u32)];
+    while let Some((d, level)) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&d) else { continue };
+        for entry in entries.flatten() {
+            seen += 1;
+            if seen > 6000 {
+                return (total, dlls, content_dirs);
+            }
+            let path = entry.path();
+            let fname = entry.file_name().to_string_lossy().to_lowercase();
+            if path.is_dir() {
+                if ["content", "assets", "data", "paks", "movies", "sound", "audio", "textures", "levels"]
+                    .contains(&fname.as_str())
+                {
+                    content_dirs = true;
+                }
+                if level < 4 {
+                    stack.push((path, level + 1));
+                }
+            } else {
+                total += entry.metadata().map(|m| m.len()).unwrap_or(0);
+                if fname.ends_with(".dll") {
+                    dlls += 1;
+                }
+            }
+        }
+    }
+    (total, dlls, content_dirs)
+}
+
 /// Decide whether a folder is a game and return its main executable.
-/// `strict` (Program Files) requires game markers or an exe named like the
-/// folder; loose mode (data drives, custom folders) accepts any sizable exe.
+/// Scoring keeps regular programs out: a folder needs real game signals
+/// (engine markers, exe named like the folder, big install, game content),
+/// not just any executable sitting inside.
 fn game_candidate(dir: &Path, strict: bool) -> Option<PathBuf> {
     let exe = find_main_exe(dir, 3)?;
     let size = exe.metadata().map(|m| m.len()).unwrap_or(0);
     if size < 300_000 {
         return None;
     }
-    if !strict {
-        return Some(exe);
-    }
     let folder = normalize(&dir.file_name().unwrap_or_default().to_string_lossy());
     let stem = normalize(&exe.file_stem().unwrap_or_default().to_string_lossy());
-    if (!stem.is_empty() && (folder.contains(&stem) || stem.contains(&folder)))
-        || has_game_markers(dir)
-    {
-        Some(exe)
-    } else {
-        None
+    let name_match = !stem.is_empty() && stem.len() >= 3
+        && (folder.contains(&stem) || stem.contains(&folder));
+    if has_game_markers(dir) {
+        return Some(exe);
     }
+    let (total, dlls, content_dirs) = folder_stats(dir);
+    let mut score = 0;
+    if name_match { score += 2; }
+    if total > 1_000_000_000 { score += 2; }
+    else if total > 250_000_000 { score += 1; }
+    if dlls >= 5 { score += 1; }
+    if content_dirs { score += 1; }
+    if size > 20_000_000 { score += 1; }
+    let needed = if strict { 3 } else { 2 };
+    if score >= needed { Some(exe) } else { None }
 }
 
 fn push_candidate(games: &mut Vec<Game>, dir: &Path, platform: &str, strict: bool) -> bool {

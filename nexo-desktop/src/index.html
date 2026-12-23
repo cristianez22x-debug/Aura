@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nexo — Todos tus juegos, en uno</title>
 <meta name="description" content="Nexo compila tus juegos de Steam, Epic, GOG, Xbox y más en un solo launcher. Prototipo de la versión de escritorio.">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 <div class="app">
@@ -22,6 +22,7 @@
       <div id="platformFilters"></div>
     </div>
     <button id="addFolder" class="btn ghost" type="button">＋ Agregar carpeta de juegos</button>
+    <button id="showHidden" class="btn ghost hidden" type="button">👁 Mostrar ocultos</button>
     <p class="proto">Nexo busca en todos tus discos. Si algún juego sigue sin aparecer, agregá su carpeta a mano.</p>
   </aside>
 
@@ -71,6 +72,7 @@
       <div class="modal-actions">
         <button id="modalPlay" class="btn play" type="button">▶ Jugar</button>
         <button id="modalFav" class="btn ghost" type="button">⭐ Favorito</button>
+        <button id="modalHide" class="btn ghost" type="button">🚫 No es un juego</button>
       </div>
       <p id="modalSources" class="meta"></p>
     </div>
@@ -79,6 +81,6 @@
 
 <div id="toast" class="toast hidden" role="status"></div>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
