@@ -1,0 +1,35 @@
+name: PadScope Windows
+
+on:
+  push:
+    paths:
+      - "padscope-desktop/**"
+      - ".github/workflows/padscope-windows.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: padscope-desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Generar ícono
+        shell: pwsh
+        run: |
+          pip install pillow
+          python -c "from PIL import Image, ImageDraw; img=Image.new('RGBA',(256,256),(11,16,32,255)); d=ImageDraw.Draw(img); d.ellipse((28,28,228,228),outline=(34,211,238,255),width=14); d.ellipse((78,78,178,178),outline=(251,191,36,255),width=6); d.line((128,18,128,58),fill=(34,211,238,255),width=10); d.line((128,198,128,238),fill=(34,211,238,255),width=10); d.line((18,128,58,128),fill=(34,211,238,255),width=10); d.line((198,128,238,128),fill=(34,211,238,255),width=10); d.ellipse((112,112,144,144),fill=(52,211,153,255)); img.save('src-tauri/icons/icon.ico',sizes=[(256,256),(128,128),(64,64),(32,32),(16,16)]); img.save('src-tauri/icons/icon.png')"
+      - name: Instalar Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Compilar PadScope
+        run: cargo tauri build
+      - name: Subir instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: PadScope-instalador-windows
+          path: padscope-desktop/src-tauri/target/release/bundle/nsis/*.exe
