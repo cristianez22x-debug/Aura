@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PadScope — Botones, sticks, vibración y drift</title>
+<meta name="description" content="Probá tu joystick en la PC: detecta mandos conectados, botones, sticks, gatillos, vibración y drift.">
+<style>
+  :root{
+    --bg:#0b1020; --panel:#141b31; --panel2:#1a2340; --line:#2a3760;
+    --text:#eef2ff; --muted:#9fb0d8; --accent:#22d3ee; --gold:#fbbf24;
+    --ok:#34d399; --warn:#fbbf24; --bad:#fb7185; --on:#22d3ee;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1000px 500px at 50% -10%,#1e2a52,var(--bg));color:var(--text);min-height:100vh}
+  .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 48px}
+  header{text-align:center;padding:18px 0 6px}
+  h1{margin:0;font-size:clamp(28px,5vw,44px);letter-spacing:.2px}
+  h1 .joy{filter:drop-shadow(0 4px 14px rgba(34,211,238,.45))}
+  .sub{color:var(--muted);margin:8px auto 0;max-width:640px;line-height:1.45}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .card h2{margin:0 0 12px;font-size:19px}
+  .card h2 .hint{font-size:13px;color:var(--muted);font-weight:400}
+  .status{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+  .dot{width:14px;height:14px;border-radius:50%;background:var(--bad);display:inline-block;vertical-align:-2px;margin-right:8px;box-shadow:0 0 0 4px rgba(251,113,133,.15)}
+  .dot.ok{background:var(--ok);box-shadow:0 0 0 4px rgba(52,211,153,.18)}
+  .status-main{font-size:18px;font-weight:700}
+  .status-sub{color:var(--muted);font-size:14px;margin-top:4px;word-break:break-word;line-height:1.45}
+  select,button{font:inherit}
+  select{background:#0d1430;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-width:100%}
+  .btn{background:#0d1430;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 16px;cursor:pointer;font-weight:600;transition:.15s}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);color:#04222b;border-color:var(--accent)}
+  .btn.gold{background:var(--gold);color:#2b1d00;border-color:var(--gold)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btnrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:6px}
+  .step{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:14px;line-height:1.45;color:var(--muted);font-size:14px}
+  .step b{color:var(--text);display:block;margin-bottom:4px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .chips{display:flex;flex-wrap:wrap;gap:9px}
+  .chip{min-width:58px;text-align:center;padding:11px 10px;border-radius:999px;border:1px solid var(--line);background:#0d1430;color:var(--muted);font-weight:700;transition:.08s;position:relative}
+  .chip small{display:block;font-size:10px;font-weight:500;opacity:.75;margin-top:2px}
+  .chip.on{background:var(--on);color:#04222b;border-color:var(--on);transform:scale(1.07);box-shadow:0 0 18px rgba(34,211,238,.55)}
+  .chip.tested::after{content:"✓";position:absolute;top:-7px;right:-4px;background:var(--ok);color:#052e1d;width:18px;height:18px;border-radius:50%;font-size:12px;line-height:18px}
+  .sticks{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .stickbox{text-align:center}
+  .stick{width:min(190px,38vw);aspect-ratio:1;margin:6px auto;border-radius:50%;border:2px solid var(--line);background:
+      linear-gradient(90deg,transparent 49.6%,rgba(159,176,216,.35) 49.6%,rgba(159,176,216,.35) 50.4%,transparent 50.4%),
+      linear-gradient(0deg,transparent 49.6%,rgba(159,176,216,.35) 49.6%,rgba(159,176,216,.35) 50.4%,transparent 50.4%),
+      radial-gradient(circle at center,transparent 0 18%,rgba(251,191,36,.14) 18% 19%,transparent 19%),
+      #0d1430;position:relative}
+  .stick .pt{position:absolute;width:26px;height:26px;border-radius:50%;background:var(--accent);left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 0 16px rgba(34,211,238,.7)}
+  .stick .pt.drift{background:var(--warn);box-shadow:0 0 16px rgba(251,191,36,.8)}
+  .mono{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px;line-height:1.55}
+  .mono b{color:var(--text)}
+  .bar-row{display:grid;grid-template-columns:92px 1fr 58px;gap:10px;align-items:center;margin:10px 0;font-size:14px}
+  .bar{height:16px;background:#0d1430;border:1px solid var(--line);border-radius:999px;overflow:hidden;position:relative}
+  .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .05s linear}
+  .bar.axis>i{position:absolute;left:50%;background:var(--gold)}
+  .bar.axis::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.45)}
+  .raw{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px}
+  .raw .cell{border:1px solid var(--line);background:#0d1430;border-radius:12px;padding:10px;font-size:13px;color:var(--muted);line-height:1.45}
+  .raw .cell b{color:var(--text)}
+  .raw .cell.on{border-color:var(--accent);background:rgba(34,211,238,.16);color:var(--text)}
+  .raw .cell .tick{color:var(--ok);font-weight:800}
+  .verdict{border-radius:14px;padding:14px;line-height:1.55;border:1px solid var(--line);background:rgba(255,255,255,.04);margin-top:12px}
+  .verdict.ok{border-color:var(--ok)} .verdict.warn{border-color:var(--warn)} .verdict.bad{border-color:var(--bad)}
+  .big{font-size:20px;font-weight:800}
+  ul.clean{margin:8px 0 0;padding-left:20px;line-height:1.6;color:var(--muted)}
+  ul.clean b{color:var(--text)}
+  #log{max-height:190px;overflow:auto;background:#0a0f24;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:13px;line-height:1.65;color:var(--muted);white-space:pre-wrap}
+  .progress{height:12px;background:#0d1430;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:10px}
+  .progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--ok))}
+  footer{text-align:center;color:var(--muted);font-size:13px;margin-top:26px;line-height:1.6}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="joy">🎮</span> PadScope</h1>
+    <p class="sub">El detector de joystick de Cristian. Todo junto en un solo lugar: detecta los mandos conectados y prueba <b>botones, cruceta, sticks, gatillos, vibración y drift</b>, con un informe de posibles fallas.</p>
+  </header>
+
+  <section class="card">
+    <div class="status">
+      <div>
+        <div class="status-main"><span class="dot" id="dot"></span><span id="statusTitle">Buscando joystick…</span></div>
+        <div class="status-sub" id="statusSub">Conectalo por USB o Bluetooth y apretá cualquier botón para que PadScope lo detecte.</div>
+      </div>
+      <div>
+        <label class="mono" for="padSelect">Mando:</label><br>
+        <select id="padSelect"><option value="">— ninguno —</option></select>
+      </div>
+    </div>
+    <div class="steps" id="steps">
+      <div class="step"><b>1 · Conectalo</b>Por cable USB o Bluetooth a tu PC (o al celular).</div>
+      <div class="step"><b>2 · Apretá un botón</b>PadScope recién muestra el mando después de la primera pulsación.</div>
+      <div class="step"><b>3 · Probá todo</b>Botones, sticks y gatillos se iluminan en vivo. Todo queda en tu PC, sin internet.</div>
+    </div>
+    <div class="btnrow">
+      <button class="btn" id="demoBtn">👀 Ver cómo se ve (demo sin mando)</button>
+      <button class="btn" id="resetBtn">↺ Reiniciar prueba</button>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Botones principales <span class="hint">— se iluminan al apretarlos · ✓ = ya probado</span></h2>
+      <div class="chips" id="chips"><p class="mono">Esperando un mando…</p></div>
+      <div class="progress"><i id="testedBar"></i></div>
+      <p class="mono" id="testedText">Probados: 0 de 0</p>
+    </section>
+
+    <section class="card">
+      <h2>Gatillos</h2>
+      <div class="bar-row"><span id="ltName">LT / L2</span><div class="bar"><i id="ltBar"></i></div><b id="ltVal">0%</b></div>
+      <div class="bar-row"><span id="rtName">RT / R2</span><div class="bar"><i id="rtBar"></i></div><b id="rtVal">0%</b></div>
+      <p class="mono">Apretalos de a poco: la barra tiene que subir suave, sin saltos. Si llega al 100% sin apretar a fondo, o no llega nunca, puede haber una falla.</p>
+      <h2 style="margin-top:20px">Vibración</h2>
+      <div class="btnrow" style="margin-top:0">
+        <button class="btn primary" id="vibSoft">〰️ Suave</button>
+        <button class="btn gold" id="vibStrong">📳 Fuerte</button>
+        <button class="btn" id="vibStop">Parar</button>
+      </div>
+      <p class="mono" id="vibNote">La vibración depende del mando. Suele andar con mandos Xbox y PlayStation; si por Bluetooth no vibra, probá por cable USB.</p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Sticks <span class="hint">— el círculo dorado del centro es la zona muerta normal</span></h2>
+    <div class="sticks">
+      <div class="stickbox">
+        <b>Stick izquierdo</b>
+        <div class="stick"><div class="pt" id="ptL"></div></div>
+        <div class="mono" id="infoL">X 0.00 · Y 0.00<br>Desvío del centro: <b>0.00</b></div>
+      </div>
+      <div class="stickbox">
+        <b>Stick derecho</b>
+        <div class="stick"><div class="pt" id="ptR"></div></div>
+        <div class="mono" id="infoR">X 0.00 · Y 0.00<br>Desvío del centro: <b>0.00</b></div>
+      </div>
+    </div>
+    <p class="mono">Sin tocarlos, el punto tiene que quedar dentro o muy cerca del círculo dorado. Si se va solo para un lado, eso es <b>drift</b>.</p>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Prueba de drift guiada</h2>
+      <p class="mono">Soltá los dos sticks, no toques nada y tocá el botón. Mide el desvío durante 5 segundos.</p>
+      <div class="btnrow"><button class="btn primary" id="driftBtn">▶ Empezar prueba de 5 segundos</button></div>
+      <div class="verdict hidden" id="driftResult"></div>
+    </section>
+
+    <section class="card">
+      <h2>Resumen y posibles fallas</h2>
+      <div id="summary" class="mono">Todavía no hay datos. Conectá un mando y probá cada botón.</div>
+      <div class="btnrow">
+        <button class="btn" id="copyBtn">📋 Copiar informe</button>
+        <button class="btn" id="downloadBtn">⬇ Descargar informe</button>
+      </div>
+      <p class="mono" id="copyNote"></p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Todos los botones <span class="hint">— datos crudos, tal como los manda el joystick</span></h2>
+    <div class="raw" id="rawButtons"><p class="mono">Esperando un mando…</p></div>
+  </section>
+
+  <section class="card">
+    <h2>Todos los ejes</h2>
+    <div id="rawAxes"><p class="mono">Esperando un mando…</p></div>
+  </section>
+
+  <section class="card">
+    <h2>Registro</h2>
+    <div id="log">Listo. Esperando que conectes un joystick y aprietes un botón…</div>
+  </section>
+
+  <footer>PadScope 0.1 · Hecho para Cristian 🎮 · Funciona en tu PC, sin internet.<br>Si un mando no aparece: probá otro cable/puerto USB, reconectá el Bluetooth y apretá un botón.</footer>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const state = {
+  selectedIndex: null, demo: false, padKey: "",
+  tested: new Set(), maxVal: {}, pressedSince: {}, prevPressed: {},
+  axisMin: {}, axisMax: {}, drift: null, lastDrift: null, vibTried: null,
+};
+const LABELS = {
+  xbox: ["A","B","X","Y","LB","RB","LT","RT","Back","Start","L3","R3","Cruceta ↑","Cruceta ↓","Cruceta ←","Cruceta →","Guía Xbox","Compartir"],
+  play: ["✕ Cruz","○ Círculo","□ Cuadrado","△ Triángulo","L1","R1","L2","R2","Create","Options","L3","R3","Cruceta ↑","Cruceta ↓","Cruceta ←","Cruceta →","PS","Touchpad"],
+  nintendo: ["B","A","Y","X","L","R","ZL","ZR","−","＋","Stick izq.","Stick der.","Cruceta ↑","Cruceta ↓","Cruceta ←","Cruceta →","Home","Captura"],
+  generic: ["Botón 0","Botón 1","Botón 2","Botón 3","Botón 4","Botón 5","Botón 6","Botón 7","Botón 8","Botón 9","Botón 10","Botón 11","Cruceta ↑","Cruceta ↓","Cruceta ←","Cruceta →","Botón 16","Botón 17"]
+};
+const AXIS_NAMES = ["Stick izq. X","Stick izq. Y","Stick der. X","Stick der. Y"];
+
+function padType(id){
+  const s = (id||"").toLowerCase();
+  if (/demostraci/.test(s)) return "xbox"; // la demo muestra nombres tipo Xbox (A, B, X, Y…)
+  if (/xbox|xinput|045e/.test(s)) return "xbox";
+  if (/dualsense|dualshock|playstation|054c|wireless controller/.test(s)) return "play";
+  if (/nintendo|pro controller|057e|joy-con/.test(s)) return "nintendo";
+  return "generic";
+}
+function log(msg){
+  const el = $("log"), time = new Date().toLocaleTimeString("es-AR");
+  el.textContent = `[${time}] ${msg}\n` + (el.textContent.startsWith("Listo.") ? "" : el.textContent);
+}
+function realPads(){
+  return (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean);
+}
+function demoPad(){
+  const t = performance.now()/1000;
+  const buttons = Array.from({length:17}, (_,i)=>{
+    const active = Math.floor(t*1.6) % 17 === i;
+    let value = active ? 1 : 0;
+    if (i===6) value = (Math.sin(t*1.3)+1)/2;
+    if (i===7) value = (Math.cos(t*1.1)+1)/2;
+    return {pressed: value>0.5, touched: value>0.1, value};
+  });
+  return {id:"Mando de demostración (no es un joystick real)", index:99, mapping:"standard",
+    connected:true, buttons,
+    axes:[Math.cos(t)*0.75, Math.sin(t)*0.75, Math.cos(t*0.7+2)*0.6, Math.sin(t*0.7+2)*0.6],
+    vibrationActuator:null};
+}
+function currentPad(){
+  if (state.demo) return demoPad();
+  const pads = realPads();
+  if (!pads.length) return null;
+  let pad = pads.find(p => p.index === state.selectedIndex);
+  if (!pad){ pad = pads[0]; state.selectedIndex = pad.index; }
+  return pad;
+}
+function resetTest(keepLog){
+  state.tested.clear(); state.maxVal={}; state.pressedSince={}; state.prevPressed={};
+  state.axisMin={}; state.axisMax={}; state.lastDrift=null; state.vibTried=null;
+  $("driftResult").className = "verdict hidden"; $("driftResult").innerHTML = "";
+  if (!keepLog) log("Prueba reiniciada.");
+}
+function buildControls(pad){
+  const type = padType(pad.id), labels = LABELS[type];
+  $("ltName").textContent = labels[6] || "Gatillo izq.";
+  $("rtName").textContent = labels[7] || "Gatillo der.";
+  $("chips").innerHTML = pad.buttons.map((_,i)=>
+    `<div class="chip" id="chip${i}">${labels[i]||("Botón "+i)}<small>B${i}</small></div>`).join("");
+  $("rawButtons").innerHTML = pad.buttons.map((_,i)=>
+    `<div class="cell" id="raw${i}"><b>${labels[i]||("Botón "+i)}</b> · B${i}<br><span class="rv">0.00</span> <span class="tick"></span></div>`).join("");
+  $("rawAxes").innerHTML = pad.axes.map((_,i)=>
+    `<div class="bar-row"><span>${AXIS_NAMES[i]||("Eje "+i)}</span><div class="bar axis"><i id="axisBar${i}"></i></div><b id="axisVal${i}">0.00</b></div>`).join("")
+    || '<p class="mono">Este mando no reporta ejes.</p>';
+}
+function refreshSelect(){
+  const pads = realPads(), sel = $("padSelect");
+  const current = sel.value;
+  sel.innerHTML = pads.length
+    ? pads.map(p=>`<option value="${p.index}">#${p.index} · ${p.id.slice(0,60)}</option>`).join("")
+    : '<option value="">— ninguno —</option>';
+  if (pads.some(p=>String(p.index)===current)) sel.value = current;
+  else if (pads.length) sel.value = String(pads[0].index);
+}
+$("padSelect").addEventListener("change", e=>{
+  state.selectedIndex = e.target.value === "" ? null : Number(e.target.value);
+  state.demo = false; $("demoBtn").textContent = "👀 Ver cómo se ve (demo sin mando)";
+  state.padKey = ""; resetTest(true);
+});
+window.addEventListener("gamepadconnected", e=>{
+  log(`Joystick conectado: ${e.gamepad.id} (${e.gamepad.buttons.length} botones, ${e.gamepad.axes.length} ejes)`);
+  state.selectedIndex = e.gamepad.index; state.demo = false;
+  $("demoBtn").textContent = "👀 Ver cómo se ve (demo sin mando)";
+  refreshSelect();
+});
+window.addEventListener("gamepaddisconnected", e=>{
+  log(`Joystick desconectado: ${e.gamepad.id}`);
+  refreshSelect();
+});
+$("demoBtn").addEventListener("click", ()=>{
+  state.demo = !state.demo; state.padKey = ""; resetTest(true);
+  $("demoBtn").textContent = state.demo ? "✕ Salir de la demo" : "👀 Ver cómo se ve (demo sin mando)";
+  log(state.demo ? "Demo activada: es un mando simulado para ver la interfaz." : "Demo desactivada.");
+});
+$("resetBtn").addEventListener("click", ()=>resetTest(false));
+
+async function vibrate(strong, weak, ms, label){
+  const pad = currentPad();
+  if (!pad){ $("vibNote").textContent = "Primero conectá un mando (o activá la demo)."; return; }
+  state.vibTried = label;
+  try{
+    if (pad.vibrationActuator && pad.vibrationActuator.playEffect){
+      await pad.vibrationActuator.playEffect("dual-rumble",{duration:ms,strongMagnitude:strong,weakMagnitude:weak});
+      $("vibNote").textContent = `Vibración ${label} enviada. ¿La sentiste? Si no vibró nada, puede ser el mando, el Bluetooth o el navegador.`;
+      log(`Vibración ${label} enviada al mando.`);
+    } else if (pad.hapticActuators && pad.hapticActuators[0]){
+      await pad.hapticActuators[0].pulse(Math.max(strong,weak), ms);
+      $("vibNote").textContent = `Vibración ${label} enviada. ¿La sentiste?`;
+      log(`Vibración ${label} enviada al mando.`);
+    } else if (state.demo && navigator.vibrate){
+      navigator.vibrate(ms);
+      $("vibNote").textContent = "En la demo vibra el celular (si estás en uno). Con un mando real vibra el joystick.";
+      log("Vibración de demo (celular).");
+    } else {
+      $("vibNote").textContent = "Este mando no expone vibración acá. Probá por cable USB si estabas por Bluetooth.";
+      log("Vibración no disponible para este mando.");
+    }
+  }catch(err){
+    $("vibNote").textContent = "PadScope no pudo enviar la vibración. Probá por cable USB.";
+    log("Error al pedir vibración: " + err.message);
+  }
+}
+$("vibSoft").addEventListener("click", ()=>vibrate(0.15,0.6,700,"suave"));
+$("vibStrong").addEventListener("click", ()=>vibrate(1,1,900,"fuerte"));
+$("vibStop").addEventListener("click", async ()=>{
+  const pad = currentPad();
+  try{ if (pad && pad.vibrationActuator) await pad.vibrationActuator.reset(); }catch(e){}
+  if (navigator.vibrate) navigator.vibrate(0);
+});
+
+$("driftBtn").addEventListener("click", ()=>{
+  const pad = currentPad();
+  if (!pad){ alert("Primero conectá un joystick y apretá un botón."); return; }
+  state.drift = {start:performance.now(), left:[], right:[]};
+  $("driftBtn").disabled = true;
+  const box = $("driftResult");
+  box.className = "verdict warn";
+  box.innerHTML = "<span class='big'>⏳ Midiendo… no toques los sticks (5 s)</span>";
+  log("Prueba de drift iniciada.");
+});
+function finishDrift(){
+  const d = state.drift; state.drift = null; $("driftBtn").disabled = false;
+  const stats = arr => arr.length ? {
+    avg: arr.reduce((a,b)=>a+b,0)/arr.length,
+    max: Math.max(...arr)
+  } : {avg:0,max:0};
+  const L = stats(d.left), R = stats(d.right);
+  state.lastDrift = {left:L, right:R, at:new Date().toISOString()};
+  const verdict = s => s.max < 0.08 ? ["ok","✅ Sin drift"] :
+                       s.max < 0.16 ? ["warn","⚠️ Desvío leve"] : ["bad","❌ Drift probable"];
+  const [cl,tl] = verdict(L), [cr,tr] = verdict(R);
+  const worst = (cl==="bad"||cr==="bad") ? "bad" : (cl==="warn"||cr==="warn") ? "warn" : "ok";
+  const moved = L.max > 0.6 || R.max > 0.6;
+  const box = $("driftResult");
+  box.className = "verdict " + worst;
+  box.innerHTML =
+    `<div><b>Stick izquierdo:</b> ${tl} · desvío promedio ${L.avg.toFixed(3)} · máximo ${L.max.toFixed(3)}</div>` +
+    `<div><b>Stick derecho:</b> ${tr} · desvío promedio ${R.avg.toFixed(3)} · máximo ${R.max.toFixed(3)}</div>` +
+    `<div class="mono" style="margin-top:6px">${moved
+      ? "Ojo: un stick se movió mucho durante la prueba. Si lo tocaste, repetila sin tocar nada."
+      : worst==="ok" ? "Los dos sticks vuelven bien al centro."
+      : worst==="warn" ? "Hay un desvío chico: en la mayoría de los juegos se corrige subiendo apenas la zona muerta."
+      : "Un stick se desvía solo sin tocarlo: eso es drift. Probá limpiarlo con aire/alcohol isopropílico o subir la zona muerta del juego."}</div>`;
+  log(`Prueba de drift terminada. Izq. máx ${L.max.toFixed(3)} · Der. máx ${R.max.toFixed(3)}.`);
+}
+
+function summaryData(pad){
+  const type = padType(pad.id), labels = LABELS[type];
+  const total = pad.buttons.length;
+  const missing = pad.buttons.map((_,i)=>i).filter(i=>!state.tested.has(i));
+  const stuck = Object.entries(state.pressedSince)
+    .filter(([,t])=>performance.now()-t > 8000)
+    .map(([i,t])=>({i:Number(i), secs:Math.round((performance.now()-t)/1000)}));
+  const weakTriggers = [6,7].filter(i=>pad.buttons[i] && state.tested.has(i) && (state.maxVal[i]||0) < 0.95);
+  return {labels,total,missing,stuck,weakTriggers};
+}
+function renderSummary(pad){
+  if (!pad){
+    $("summary").innerHTML = "Todavía no hay datos. Conectá un mando y probá cada botón.";
+    return;
+  }
+  const s = summaryData(pad);
+  const items = [];
+  items.push(`<b>Botones probados:</b> ${state.tested.size} de ${s.total}` +
+    (s.missing.length ? ` — faltan: ${s.missing.map(i=>s.labels[i]||("B"+i)).join(", ")}` : " — ¡todos responden! 🎉"));
+  if (s.stuck.length) items.push(`<b>⚠️ Posible botón trabado:</b> ${s.stuck.map(x=>`${s.labels[x.i]||("B"+x.i)} lleva ${x.secs} s apretado`).join("; ")}. Si no lo estás tocando, puede estar trabado.`);
+  if (s.weakTriggers.length) items.push(`<b>⚠️ Gatillo que no llega al fondo:</b> ${s.weakTriggers.map(i=>`${s.labels[i]} llegó a ${Math.round((state.maxVal[i]||0)*100)}%`).join(", ")}. Apretalo a fondo; si no llega al 100%, puede ser desgaste.`);
+  if (state.lastDrift){
+    const d = state.lastDrift;
+    items.push(`<b>Drift:</b> izquierdo máx ${d.left.max.toFixed(3)} · derecho máx ${d.right.max.toFixed(3)} (menos de 0.08 es normal).`);
+  } else items.push("<b>Drift:</b> todavía no hiciste la prueba guiada de 5 segundos.");
+  items.push(`<b>Vibración:</b> ${state.vibTried ? "probada ("+state.vibTried+") — confirmá vos si la sentiste" : "todavía no probada"}.`);
+  if (state.demo) items.push("<b>Modo demo:</b> estos datos son simulados, no de un mando real.");
+  $("summary").innerHTML = "<ul class='clean'>" + items.map(i=>`<li>${i}</li>`).join("") + "</ul>";
+}
+function buildReport(pad){
+  if (!pad) return "Detector de joystick\nSin mando conectado.";
+  const s = summaryData(pad);
+  const lines = [
+    "🎮 Informe de PadScope",
+    `Fecha: ${new Date().toLocaleString("es-AR")}`,
+    `Mando: ${pad.id}${state.demo ? " (DEMO)" : ""}`,
+    `Botones: ${pad.buttons.length} · Ejes: ${pad.axes.length} · Mapeo: ${pad.mapping || "sin mapeo estándar"}`,
+    `Botones probados: ${state.tested.size} de ${s.total}`,
+    s.missing.length ? `Sin probar: ${s.missing.map(i=>s.labels[i]||("B"+i)).join(", ")}` : "Todos los botones responden.",
+  ];
+  pad.buttons.forEach((b,i)=>{
+    lines.push(`- ${s.labels[i]||("Botón "+i)} (B${i}): máximo alcanzado ${Math.round((state.maxVal[i]||0)*100)}%${state.tested.has(i)?" ✓":""}`);
+  });
+  pad.axes.forEach((_,i)=>{
+    lines.push(`- ${AXIS_NAMES[i]||("Eje "+i)}: recorrido ${((state.axisMin[i]??0)).toFixed(2)} a ${((state.axisMax[i]??0)).toFixed(2)}`);
+  });
+  if (state.lastDrift) lines.push(`Drift: izquierdo promedio ${state.lastDrift.left.avg.toFixed(3)} máx ${state.lastDrift.left.max.toFixed(3)} · derecho promedio ${state.lastDrift.right.avg.toFixed(3)} máx ${state.lastDrift.right.max.toFixed(3)}`);
+  else lines.push("Drift: prueba guiada no realizada.");
+  lines.push(`Vibración: ${state.vibTried ? "probada ("+state.vibTried+")" : "no probada"}.`);
+  if (s.stuck.length) lines.push(`Posible botón trabado: ${s.stuck.map(x=>s.labels[x.i]||("B"+x.i)).join(", ")}`);
+  return lines.join("\n");
+}
+$("copyBtn").addEventListener("click", async ()=>{
+  const text = buildReport(currentPad());
+  try{ await navigator.clipboard.writeText(text); $("copyNote").textContent = "Informe copiado. Pegalo donde quieras."; }
+  catch(e){
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand("copy"); ta.remove();
+    $("copyNote").textContent = "Informe copiado. Pegalo donde quieras.";
+  }
+});
+$("downloadBtn").addEventListener("click", ()=>{
+  const blob = new Blob([buildReport(currentPad())],{type:"text/plain;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "informe-padscope.txt"; a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+function setStick(ptId, infoId, x, y){
+  const pt = $(ptId);
+  pt.style.left = (50 + x*44) + "%";
+  pt.style.top = (50 + y*44) + "%";
+  const mag = Math.hypot(x,y);
+  pt.classList.toggle("drift", mag > 0.16);
+  $(infoId).innerHTML = `X ${x.toFixed(2)} · Y ${y.toFixed(2)}<br>Desvío del centro: <b>${mag.toFixed(2)}</b>` +
+    (mag > 0.16 ? " ⚠️" : mag > 0.08 ? " (leve)" : " ✅");
+  return mag;
+}
+let frame = 0;
+function loop(){
+  requestAnimationFrame(loop);
+  frame++;
+  const pad = currentPad();
+  if (!state.demo && frame % 30 === 0) refreshSelect();
+  if (!pad){
+    $("dot").className = "dot";
+    $("statusTitle").textContent = "Buscando joystick…";
+    $("statusSub").textContent = "Conectalo por USB o Bluetooth y apretá cualquier botón para que PadScope lo detecte.";
+    if (state.padKey !== ""){ state.padKey=""; }
+    renderSummary(null);
+    return;
+  }
+  const key = pad.index + "|" + pad.id + "|" + pad.buttons.length + "|" + pad.axes.length;
+  if (key !== state.padKey){ state.padKey = key; buildControls(pad); }
+  $("dot").className = "dot ok";
+  $("statusTitle").textContent = state.demo ? "Demo activa (mando simulado)" : "¡Joystick detectado!";
+  $("statusSub").innerHTML = `<b>${pad.id}</b><br>${pad.buttons.length} botones · ${pad.axes.length} ejes · mapeo ${pad.mapping || "no estándar"}` +
+    (pad.mapping !== "standard" ? " — los nombres pueden variar, mirá los datos crudos B0, B1…" : "");
+
+  pad.buttons.forEach((b,i)=>{
+    const chip = $("chip"+i), raw = $("raw"+i);
+    if (b.pressed && !state.prevPressed[i]) log(`Botón apretado: ${(LABELS[padType(pad.id)][i]||("B"+i))} (B${i})`);
+    state.prevPressed[i] = b.pressed;
+    if (b.pressed && !state.pressedSince[i]) state.pressedSince[i] = performance.now();
+    if (!b.pressed) delete state.pressedSince[i];
+    if (b.value > (state.maxVal[i]||0)) state.maxVal[i] = b.value;
+    if (b.pressed || b.value > 0.5) state.tested.add(i);
+    if (chip){ chip.classList.toggle("on", b.pressed || b.value > 0.1); chip.classList.toggle("tested", state.tested.has(i)); }
+    if (raw){
+      raw.classList.toggle("on", b.pressed || b.value > 0.1);
+      raw.querySelector(".rv").textContent = b.value.toFixed(2) + (b.pressed ? " · apretado" : "");
+      raw.querySelector(".tick").textContent = state.tested.has(i) ? "✓ probado" : "";
+    }
+  });
+  const lt = pad.buttons[6] ? pad.buttons[6].value : 0;
+  const rt = pad.buttons[7] ? pad.buttons[7].value : 0;
+  $("ltBar").style.width = (lt*100)+"%"; $("ltVal").textContent = Math.round(lt*100)+"%";
+  $("rtBar").style.width = (rt*100)+"%"; $("rtVal").textContent = Math.round(rt*100)+"%";
+
+  pad.axes.forEach((v,i)=>{
+    state.axisMin[i] = Math.min(state.axisMin[i] ?? v, v);
+    state.axisMax[i] = Math.max(state.axisMax[i] ?? v, v);
+    const bar = $("axisBar"+i), val = $("axisVal"+i);
+    if (bar){
+      const pct = Math.abs(v)*50;
+      bar.style.width = pct+"%";
+      bar.style.left = v < 0 ? (50-pct)+"%" : "50%";
+    }
+    if (val) val.textContent = v.toFixed(2);
+  });
+  const lx = pad.axes[0]||0, ly = pad.axes[1]||0, rx = pad.axes[2]||0, ry = pad.axes[3]||0;
+  const magL = setStick("ptL","infoL",lx,ly);
+  const magR = setStick("ptR","infoR",rx,ry);
+
+  if (state.drift){
+    state.drift.left.push(magL); state.drift.right.push(magR);
+    const leftMs = 5000 - (performance.now() - state.drift.start);
+    $("driftResult").innerHTML = `<span class='big'>⏳ Midiendo… no toques los sticks (${Math.max(0,Math.ceil(leftMs/1000))} s)</span>`;
+    if (leftMs <= 0) finishDrift();
+  }
+  $("testedBar").style.width = pad.buttons.length ? (state.tested.size/pad.buttons.length*100)+"%" : "0";
+  $("testedText").textContent = `Probados: ${state.tested.size} de ${pad.buttons.length}`;
+  if (frame % 20 === 0) renderSummary(pad);
+}
+refreshSelect();
+loop();
+</script>
+</body>
+</html>

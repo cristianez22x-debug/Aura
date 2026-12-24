@@ -1,0 +1,1 @@
+{"$schema":"../gen/schemas/desktop-schema.json","description":"Permisos base de PadScope","identifier":"default","permissions":["core:default"],"windows":["main"]}
