@@ -201,6 +201,7 @@ const AXIS_NAMES = ["Stick izq. X","Stick izq. Y","Stick der. X","Stick der. Y"]
 
 function padType(id){
   const s = (id||"").toLowerCase();
+  if (/demostraci/.test(s)) return "xbox"; // la demo muestra nombres tipo Xbox (A, B, X, Y…)
   if (/xbox|xinput|045e/.test(s)) return "xbox";
   if (/dualsense|dualshock|playstation|054c|wireless controller/.test(s)) return "play";
   if (/nintendo|pro controller|057e|joy-con/.test(s)) return "nintendo";
