@@ -74,6 +74,10 @@
   .progress{height:12px;background:#0d1430;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:10px}
   .progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--ok))}
   footer{text-align:center;color:var(--muted);font-size:13px;margin-top:26px;line-height:1.6}
+  .cal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px}
+  .cal-grid label{display:block;font-size:13px;color:var(--muted);line-height:1.5}
+  .cal-grid select{width:100%;margin-top:4px}
+  .cal-grid .inv{display:flex;gap:7px;align-items:center;margin-top:7px;cursor:pointer}
   .hidden{display:none!important}
 </style>
 </head>
@@ -146,6 +150,24 @@
     <p class="mono">Sin tocarlos, el punto tiene que quedar dentro o muy cerca del círculo dorado. Si se va solo para un lado, eso es <b>drift</b>.</p>
   </section>
 
+  <section class="card">
+    <h2>Calibración de ejes <span class="hint">— si un stick se va solo para un lado o solo se mueve en horizontal</span></h2>
+    <p class="mono">Algunos mandos reportan los ejes en otro orden que el estándar, y PadScope puede leer un eje equivocado como si fuera el stick. La calibración guiada detecta qué eje es cada stick y dónde está su centro real. Queda guardada para tu mando.</p>
+    <div class="verdict hidden" id="calBox"></div>
+    <div class="btnrow">
+      <button class="btn primary" id="calBtn">🎯 Calibrar ejes (guiado)</button>
+      <button class="btn" id="centerBtn">◎ Centrar ahora (sin tocar los sticks)</button>
+      <button class="btn" id="resetAxisBtn">↺ Ejes por defecto</button>
+    </div>
+    <div class="cal-grid">
+      <div><label>Stick izquierdo · horizontal<select id="mapLX"></select></label><label class="inv"><input type="checkbox" id="invLX"> Invertir</label></div>
+      <div><label>Stick izquierdo · vertical<select id="mapLY"></select></label><label class="inv"><input type="checkbox" id="invLY"> Invertir</label></div>
+      <div><label>Stick derecho · horizontal<select id="mapRX"></select></label><label class="inv"><input type="checkbox" id="invRX"> Invertir</label></div>
+      <div><label>Stick derecho · vertical<select id="mapRY"></select></label><label class="inv"><input type="checkbox" id="invRY"> Invertir</label></div>
+    </div>
+    <p class="mono" id="axisMapNote">Ejes actuales: stick izquierdo = Eje 0/1 · stick derecho = Eje 2/3 (estándar).</p>
+  </section>
+
   <div class="grid">
     <section class="card">
       <h2>Prueba de drift guiada</h2>
@@ -180,7 +202,7 @@
     <div id="log">Listo. Esperando que conectes un joystick y aprietes un botón…</div>
   </section>
 
-  <footer>Hecho para Cristian 🎮 · Funciona en el navegador, sin instalar nada.<br>Si un mando no aparece: probá otro cable/puerto USB, reconectá el Bluetooth y apretá un botón.</footer>
+  <footer>Hecho para Cristian 🎮 · v0.2 con calibración de ejes · Funciona en el navegador, sin instalar nada.<br>Si un mando no aparece: probá otro cable/puerto USB, reconectá el Bluetooth y apretá un botón.</footer>
 </div>
 
 <script>
@@ -190,6 +212,8 @@ const state = {
   selectedIndex: null, demo: false, padKey: "",
   tested: new Set(), maxVal: {}, pressedSince: {}, prevPressed: {},
   axisMin: {}, axisMax: {}, drift: null, lastDrift: null, vibTried: null,
+  axisMap: {lx:0, ly:1, rx:2, ry:3}, axisInvert: {lx:false, ly:false, rx:false, ry:false},
+  axisCenter: {}, cal: null, calTemp: {},
 };
 const LABELS = {
   xbox: ["A","B","X","Y","LB","RB","LT","RT","Back","Start","L3","R3","Cruceta ↑","Cruceta ↓","Cruceta ←","Cruceta →","Guía Xbox","Compartir"],
@@ -242,6 +266,130 @@ function resetTest(keepLog){
   $("driftResult").className = "verdict hidden"; $("driftResult").innerHTML = "";
   if (!keepLog) log("Prueba reiniciada.");
 }
+const ROLE_NAMES = {lx:"Stick izq. X", ly:"Stick izq. Y", rx:"Stick der. X", ry:"Stick der. Y"};
+function defaultAxisConfig(){
+  state.axisMap = {lx:0, ly:1, rx:2, ry:3};
+  state.axisInvert = {lx:false, ly:false, rx:false, ry:false};
+  state.axisCenter = {};
+}
+function axisConfigKey(pad){ return "padscope-ejes-" + pad.id; }
+function saveAxisConfig(pad){
+  try{
+    localStorage.setItem(axisConfigKey(pad), JSON.stringify({
+      map: state.axisMap, invert: state.axisInvert, center: state.axisCenter
+    }));
+  }catch(e){}
+}
+function loadAxisConfig(pad){
+  defaultAxisConfig();
+  try{
+    const saved = JSON.parse(localStorage.getItem(axisConfigKey(pad)) || "null");
+    if (saved){
+      for (const role of ["lx","ly","rx","ry"]){
+        const idx = saved.map && saved.map[role];
+        if (Number.isInteger(idx) && idx >= 0 && idx < pad.axes.length) state.axisMap[role] = idx;
+        state.axisInvert[role] = !!(saved.invert && saved.invert[role]);
+      }
+      if (saved.center) state.axisCenter = saved.center;
+    }
+  }catch(e){}
+}
+function axisValue(pad, role){
+  const idx = state.axisMap[role];
+  const raw = pad.axes[idx] || 0;
+  const center = state.axisCenter[idx] || 0;
+  let v = (raw - center) / Math.max(0.5, 1 - Math.abs(center));
+  if (state.axisInvert[role]) v = -v;
+  return Math.max(-1, Math.min(1, v));
+}
+function axisMapText(){
+  const m = state.axisMap;
+  return `stick izquierdo = Eje ${m.lx}/${m.ly} · stick derecho = Eje ${m.rx}/${m.ry}`;
+}
+const CAL_PHASES = [
+  {id:"reposo", secs:3, text:"1/5 · No toques ningún stick, dejalos quietos en el centro…"},
+  {id:"circuloL", secs:4, text:"2/5 · Mové el stick IZQUIERDO en círculos grandes, varias vueltas…"},
+  {id:"derechaL", secs:3, text:"3/5 · Empujá el stick IZQUIERDO hacia la DERECHA y mantenelo ahí…"},
+  {id:"circuloR", secs:4, text:"4/5 · Mové el stick DERECHO en círculos grandes, varias vueltas…"},
+  {id:"derechaR", secs:3, text:"5/5 · Empujá el stick DERECHO hacia la DERECHA y mantenelo ahí…"}
+];
+function calFail(msg){
+  state.cal = null; $("calBtn").disabled = false;
+  const box = $("calBox"); box.className = "verdict bad";
+  box.innerHTML = "❌ " + msg + " Probá de nuevo, moviendo el stick bien hasta los bordes.";
+  log("Calibración de ejes no completada: " + msg);
+}
+function startCalibration(){
+  const pad = currentPad();
+  if (!pad){ alert("Primero conectá un joystick y apretá un botón."); return; }
+  if (state.demo){ alert("Salí de la demo para calibrar tu mando real."); return; }
+  state.calTemp = {};
+  state.cal = {phase:0, start:performance.now(), min:[], max:[], sum:[], count:0};
+  $("calBtn").disabled = true;
+  log("Calibración de ejes iniciada.");
+}
+function finishCalPhase(pad){
+  const cal = state.cal, phase = CAL_PHASES[cal.phase];
+  const avg = cal.sum.map(s => s / Math.max(1, cal.count));
+  const ranges = cal.max.map((mx,i) => mx - (cal.min[i] ?? mx));
+  const topPair = () => ranges.map((r,i)=>[r,i]).sort((a,b)=>b[0]-a[0]).slice(0,2).map(x=>x[1]);
+  if (phase.id === "reposo"){
+    state.calTemp.center = avg;
+  } else if (phase.id === "circuloL" || phase.id === "circuloR"){
+    const pair = topPair();
+    if (ranges[pair[1]] < 0.4){
+      calFail("No detecté los dos ejes de ese stick (uno casi no se movió).");
+      return;
+    }
+    state.calTemp[phase.id === "circuloL" ? "pairL" : "pairR"] = pair;
+  } else if (phase.id === "derechaL" || phase.id === "derechaR"){
+    const pair = state.calTemp[phase.id === "derechaL" ? "pairL" : "pairR"];
+    const center = state.calTemp.center || [];
+    const dev = i => avg[i] - (center[i] || 0);
+    const xAxis = Math.abs(dev(pair[0])) >= Math.abs(dev(pair[1])) ? pair[0] : pair[1];
+    const yAxis = pair.find(i => i !== xAxis);
+    if (Math.abs(dev(xAxis)) < 0.35){
+      calFail("No detecté el empuje hacia la derecha de ese stick.");
+      return;
+    }
+    const prefix = phase.id === "derechaL" ? "l" : "r";
+    state.calTemp[prefix + "x"] = xAxis;
+    state.calTemp[prefix + "y"] = yAxis;
+    state.calTemp[prefix + "xInvert"] = dev(xAxis) < 0;
+  }
+  cal.phase++;
+  if (cal.phase >= CAL_PHASES.length){
+    const t = state.calTemp;
+    state.axisMap = {lx:t.lx, ly:t.ly, rx:t.rx, ry:t.ry};
+    state.axisInvert = {lx:!!t.lxInvert, ly:false, rx:!!t.rxInvert, ry:false};
+    state.axisCenter = {};
+    (t.center || []).forEach((c,i)=>{ state.axisCenter[i] = c; });
+    saveAxisConfig(pad);
+    state.cal = null; $("calBtn").disabled = false;
+    buildControls(pad);
+    const box = $("calBox"); box.className = "verdict ok";
+    box.innerHTML = `✅ <b>Ejes calibrados:</b> ${axisMapText()}, con el centro real de tu mando. ` +
+      `Probá los dos sticks: ahora tienen que hacer el círculo completo y volver al centro. ` +
+      `Si algún stick queda invertido en vertical, marcá su casilla «Invertir» acá abajo.`;
+    log("Calibración de ejes terminada: " + axisMapText() + ".");
+    return;
+  }
+  cal.start = performance.now(); cal.min = []; cal.max = []; cal.sum = []; cal.count = 0;
+}
+function sampleCalibration(pad){
+  const cal = state.cal; if (!cal) return;
+  pad.axes.forEach((v,i)=>{
+    cal.min[i] = Math.min(cal.min[i] ?? v, v);
+    cal.max[i] = Math.max(cal.max[i] ?? v, v);
+    cal.sum[i] = (cal.sum[i] || 0) + v;
+  });
+  cal.count++;
+  const phase = CAL_PHASES[cal.phase];
+  const leftMs = phase.secs*1000 - (performance.now() - cal.start);
+  const box = $("calBox"); box.className = "verdict warn";
+  box.innerHTML = `<span class="big">🎯 ${phase.text}</span><br><span class="mono">${Math.max(0, Math.ceil(leftMs/1000))} s</span>`;
+  if (leftMs <= 0) finishCalPhase(pad);
+}
 function buildControls(pad){
   const type = padType(pad.id), labels = LABELS[type];
   $("ltName").textContent = labels[6] || "Gatillo izq.";
@@ -250,9 +398,19 @@ function buildControls(pad){
     `<div class="chip" id="chip${i}">${labels[i]||("Botón "+i)}<small>B${i}</small></div>`).join("");
   $("rawButtons").innerHTML = pad.buttons.map((_,i)=>
     `<div class="cell" id="raw${i}"><b>${labels[i]||("Botón "+i)}</b> · B${i}<br><span class="rv">0.00</span> <span class="tick"></span></div>`).join("");
+  const roleOfAxis = {};
+  for (const role of ["lx","ly","rx","ry"]) roleOfAxis[state.axisMap[role]] = ROLE_NAMES[role];
   $("rawAxes").innerHTML = pad.axes.map((_,i)=>
-    `<div class="bar-row"><span>${AXIS_NAMES[i]||("Eje "+i)}</span><div class="bar axis"><i id="axisBar${i}"></i></div><b id="axisVal${i}">0.00</b></div>`).join("")
+    `<div class="bar-row"><span>${roleOfAxis[i] ? roleOfAxis[i]+" · " : ""}Eje ${i}</span><div class="bar axis"><i id="axisBar${i}"></i></div><b id="axisVal${i}">0.00</b></div>`).join("")
     || '<p class="mono">Este mando no reporta ejes.</p>';
+  for (const role of ["lx","ly","rx","ry"]){
+    const sel = $("map" + role.toUpperCase());
+    sel.innerHTML = pad.axes.map((_,i)=>`<option value="${i}">Eje ${i}</option>`).join("");
+    sel.value = String(state.axisMap[role]);
+    $("inv" + role.toUpperCase()).checked = !!state.axisInvert[role];
+  }
+  $("axisMapNote").textContent = "Ejes actuales: " + axisMapText() +
+    (Object.keys(state.axisCenter).length ? ", con centro calibrado." : " (sin centro calibrado).");
 }
 function refreshSelect(){
   const pads = realPads(), sel = $("padSelect");
@@ -284,6 +442,36 @@ $("demoBtn").addEventListener("click", ()=>{
   log(state.demo ? "Demo activada: es un mando simulado para ver la interfaz." : "Demo desactivada.");
 });
 $("resetBtn").addEventListener("click", ()=>resetTest(false));
+$("calBtn").addEventListener("click", startCalibration);
+$("centerBtn").addEventListener("click", ()=>{
+  const pad = currentPad();
+  if (!pad){ alert("Primero conectá un joystick y apretá un botón."); return; }
+  state.axisCenter = {};
+  pad.axes.forEach((v,i)=>{ state.axisCenter[i] = v; });
+  saveAxisConfig(pad); buildControls(pad);
+  log("Centro de los ejes capturado en reposo.");
+  const box = $("calBox"); box.className = "verdict ok";
+  box.innerHTML = "◎ Centro capturado. Si un stick seguía yéndose para un lado, ahora tiene que quedar en el centro al soltarlo.";
+});
+$("resetAxisBtn").addEventListener("click", ()=>{
+  const pad = currentPad();
+  defaultAxisConfig();
+  if (pad){ saveAxisConfig(pad); buildControls(pad); }
+  log("Ejes restablecidos al orden estándar (0/1 y 2/3).");
+});
+for (const role of ["lx","ly","rx","ry"]){
+  $("map" + role.toUpperCase()).addEventListener("change", e=>{
+    state.axisMap[role] = Number(e.target.value);
+    const pad = currentPad();
+    if (pad){ saveAxisConfig(pad); buildControls(pad); }
+    log("Eje asignado a mano: " + ROLE_NAMES[role] + " = Eje " + e.target.value + ".");
+  });
+  $("inv" + role.toUpperCase()).addEventListener("change", e=>{
+    state.axisInvert[role] = e.target.checked;
+    const pad = currentPad();
+    if (pad) saveAxisConfig(pad);
+  });
+}
 
 async function vibrate(strong, weak, ms, label){
   const pad = currentPad();
@@ -380,6 +568,7 @@ function renderSummary(pad){
     const d = state.lastDrift;
     items.push(`<b>Drift:</b> izquierdo máx ${d.left.max.toFixed(3)} · derecho máx ${d.right.max.toFixed(3)} (menos de 0.08 es normal).`);
   } else items.push("<b>Drift:</b> todavía no hiciste la prueba guiada de 5 segundos.");
+  items.push(`<b>Ejes:</b> ${axisMapText()}${Object.keys(state.axisCenter).length ? ", centro calibrado" : ""}. Si un stick se va solo o solo se mueve en horizontal, hacé la calibración guiada.`);
   items.push(`<b>Vibración:</b> ${state.vibTried ? "probada ("+state.vibTried+") — confirmá vos si la sentiste" : "todavía no probada"}.`);
   if (state.demo) items.push("<b>Modo demo:</b> estos datos son simulados, no de un mando real.");
   $("summary").innerHTML = "<ul class='clean'>" + items.map(i=>`<li>${i}</li>`).join("") + "</ul>";
@@ -401,6 +590,7 @@ function buildReport(pad){
   pad.axes.forEach((_,i)=>{
     lines.push(`- ${AXIS_NAMES[i]||("Eje "+i)}: recorrido ${((state.axisMin[i]??0)).toFixed(2)} a ${((state.axisMax[i]??0)).toFixed(2)}`);
   });
+  lines.push(`Ejes asignados: ${axisMapText()}${Object.keys(state.axisCenter).length ? " (centro calibrado)" : ""}.`);
   if (state.lastDrift) lines.push(`Drift: izquierdo promedio ${state.lastDrift.left.avg.toFixed(3)} máx ${state.lastDrift.left.max.toFixed(3)} · derecho promedio ${state.lastDrift.right.avg.toFixed(3)} máx ${state.lastDrift.right.max.toFixed(3)}`);
   else lines.push("Drift: prueba guiada no realizada.");
   lines.push(`Vibración: ${state.vibTried ? "probada ("+state.vibTried+")" : "no probada"}.`);
@@ -448,7 +638,7 @@ function loop(){
     return;
   }
   const key = pad.index + "|" + pad.id + "|" + pad.buttons.length + "|" + pad.axes.length;
-  if (key !== state.padKey){ state.padKey = key; buildControls(pad); }
+  if (key !== state.padKey){ state.padKey = key; loadAxisConfig(pad); buildControls(pad); }
   $("dot").className = "dot ok";
   $("statusTitle").textContent = state.demo ? "Demo activa (mando simulado)" : "¡Joystick detectado!";
   $("statusSub").innerHTML = `<b>${pad.id}</b><br>${pad.buttons.length} botones · ${pad.axes.length} ejes · mapeo ${pad.mapping || "no estándar"}` +
@@ -485,7 +675,8 @@ function loop(){
     }
     if (val) val.textContent = v.toFixed(2);
   });
-  const lx = pad.axes[0]||0, ly = pad.axes[1]||0, rx = pad.axes[2]||0, ry = pad.axes[3]||0;
+  if (state.cal) sampleCalibration(pad);
+  const lx = axisValue(pad,"lx"), ly = axisValue(pad,"ly"), rx = axisValue(pad,"rx"), ry = axisValue(pad,"ry");
   const magL = setStick("ptL","infoL",lx,ly);
   const magR = setStick("ptR","infoR",rx,ry);
 
