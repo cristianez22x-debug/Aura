@@ -195,6 +195,7 @@
   <section class="card">
     <h2>Todos los ejes</h2>
     <div id="rawAxes"><p class="mono">Esperando un mando…</p></div>
+    <p class="mono">Los <b>ejes extra</b> no son sticks: pueden ser la cruceta tipo «hat», gatillos analógicos u otro sensor del mando, y no se calibran. Si uno marca más de 1.00 en reposo, no es un stick trabado: está fuera del rango normal de un stick (−1 a 1).</p>
   </section>
 
   <section class="card">
@@ -202,7 +203,7 @@
     <div id="log">Listo. Esperando que conectes un joystick y aprietes un botón…</div>
   </section>
 
-  <footer>Hecho para Cristian 🎮 · v0.2 con calibración de ejes · Funciona en el navegador, sin instalar nada.<br>Si un mando no aparece: probá otro cable/puerto USB, reconectá el Bluetooth y apretá un botón.</footer>
+  <footer>Hecho para Cristian 🎮 · v0.2.1 con calibración de ejes · Funciona en el navegador, sin instalar nada.<br>Si un mando no aparece: probá otro cable/puerto USB, reconectá el Bluetooth y apretá un botón.</footer>
 </div>
 
 <script>
@@ -401,7 +402,7 @@ function buildControls(pad){
   const roleOfAxis = {};
   for (const role of ["lx","ly","rx","ry"]) roleOfAxis[state.axisMap[role]] = ROLE_NAMES[role];
   $("rawAxes").innerHTML = pad.axes.map((_,i)=>
-    `<div class="bar-row"><span>${roleOfAxis[i] ? roleOfAxis[i]+" · " : ""}Eje ${i}</span><div class="bar axis"><i id="axisBar${i}"></i></div><b id="axisVal${i}">0.00</b></div>`).join("")
+    `<div class="bar-row"><span>${roleOfAxis[i] ? roleOfAxis[i]+" · " : "Extra · "}Eje ${i}</span><div class="bar axis"><i id="axisBar${i}"></i></div><b id="axisVal${i}">0.00</b></div>`).join("")
     || '<p class="mono">Este mando no reporta ejes.</p>';
   for (const role of ["lx","ly","rx","ry"]){
     const sel = $("map" + role.toUpperCase());
@@ -570,6 +571,8 @@ function renderSummary(pad){
   } else items.push("<b>Drift:</b> todavía no hiciste la prueba guiada de 5 segundos.");
   items.push(`<b>Ejes:</b> ${axisMapText()}${Object.keys(state.axisCenter).length ? ", centro calibrado" : ""}. Si un stick se va solo o solo se mueve en horizontal, hacé la calibración guiada.`);
   items.push(`<b>Vibración:</b> ${state.vibTried ? "probada ("+state.vibTried+") — confirmá vos si la sentiste" : "todavía no probada"}.`);
+  const extraAxes = pad.axes.map((v,i)=>[v,i]).filter(([v,i])=>Math.abs(v)>1.01 && !Object.values(state.axisMap).includes(i));
+  if (extraAxes.length) items.push(`<b>Eje extra fuera de rango:</b> ${extraAxes.map(([v,i])=>`Eje ${i} marca ${v.toFixed(2)}`).join(", ")}. No es un stick ni una falla: suele ser la cruceta tipo «hat» u otro sensor, y no se calibra.`);
   if (state.demo) items.push("<b>Modo demo:</b> estos datos son simulados, no de un mando real.");
   $("summary").innerHTML = "<ul class='clean'>" + items.map(i=>`<li>${i}</li>`).join("") + "</ul>";
 }
@@ -669,11 +672,11 @@ function loop(){
     state.axisMax[i] = Math.max(state.axisMax[i] ?? v, v);
     const bar = $("axisBar"+i), val = $("axisVal"+i);
     if (bar){
-      const pct = Math.abs(v)*50;
+      const pct = Math.min(50, Math.abs(v)*50);
       bar.style.width = pct+"%";
       bar.style.left = v < 0 ? (50-pct)+"%" : "50%";
     }
-    if (val) val.textContent = v.toFixed(2);
+    if (val) val.textContent = v.toFixed(2) + (Math.abs(v) > 1.01 ? " ⚠" : "");
   });
   if (state.cal) sampleCalibration(pad);
   const lx = axisValue(pad,"lx"), ly = axisValue(pad,"ly"), rx = axisValue(pad,"rx"), ry = axisValue(pad,"ry");
