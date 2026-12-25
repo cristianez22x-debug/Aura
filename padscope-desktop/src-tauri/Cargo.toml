@@ -1,6 +1,6 @@
 [package]
 name = "padscope"
-version = "0.2.1"
+version = "0.3.0"
 description = "PadScope — Detector de joystick: botones, sticks, vibración y drift"
 edition = "2021"
 

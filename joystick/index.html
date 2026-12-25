@@ -152,7 +152,7 @@
 
   <section class="card">
     <h2>Calibración de ejes <span class="hint">— si un stick se va solo para un lado o solo se mueve en horizontal</span></h2>
-    <p class="mono">Algunos mandos reportan los ejes en otro orden que el estándar, y PadScope puede leer un eje equivocado como si fuera el stick. La calibración guiada detecta qué eje es cada stick y dónde está su centro real. Queda guardada para tu mando.</p>
+    <p class="mono">Algunos mandos reportan los ejes en otro orden que el estándar, y PadScope puede leer un eje equivocado como si fuera el stick. La calibración guiada detecta qué eje es cada stick y dónde está su centro real. Queda guardada para tu mando. <b>Ojo:</b> si tu mando tiene botón <b>MODE / ANALOG</b>, dejalo siempre en el mismo modo: al cambiarlo, el orden de los ejes cambia y la calibración deja de coincidir.</p>
     <div class="verdict hidden" id="calBox"></div>
     <div class="btnrow">
       <button class="btn primary" id="calBtn">🎯 Calibrar ejes (guiado)</button>
@@ -203,7 +203,7 @@
     <div id="log">Listo. Esperando que conectes un joystick y aprietes un botón…</div>
   </section>
 
-  <footer>Hecho para Cristian 🎮 · v0.2.1 con calibración de ejes · Funciona en el navegador, sin instalar nada.<br>Si un mando no aparece: probá otro cable/puerto USB, reconectá el Bluetooth y apretá un botón.</footer>
+  <footer>Hecho para Cristian 🎮 · v0.3 con cruceta «hat» y calibración de ejes · Funciona en el navegador, sin instalar nada.<br>Si un mando no aparece: probá otro cable/puerto USB, reconectá el Bluetooth y apretá un botón.</footer>
 </div>
 
 <script>
@@ -214,7 +214,7 @@ const state = {
   tested: new Set(), maxVal: {}, pressedSince: {}, prevPressed: {},
   axisMin: {}, axisMax: {}, drift: null, lastDrift: null, vibTried: null,
   axisMap: {lx:0, ly:1, rx:2, ry:3}, axisInvert: {lx:false, ly:false, rx:false, ry:false},
-  axisCenter: {}, cal: null, calTemp: {},
+  axisCenter: {}, cal: null, calTemp: {}, hatAxis: null, hatDir: null, calSaved: false,
 };
 const LABELS = {
   xbox: ["A","B","X","Y","LB","RB","LT","RT","Back","Start","L3","R3","Cruceta ↑","Cruceta ↓","Cruceta ←","Cruceta →","Guía Xbox","Compartir"],
@@ -271,13 +271,26 @@ const ROLE_NAMES = {lx:"Stick izq. X", ly:"Stick izq. Y", rx:"Stick der. X", ry:
 function defaultAxisConfig(){
   state.axisMap = {lx:0, ly:1, rx:2, ry:3};
   state.axisInvert = {lx:false, ly:false, rx:false, ry:false};
-  state.axisCenter = {};
+  state.axisCenter = {}; state.hatAxis = null; state.hatDir = null; state.calSaved = false;
+}
+const HAT_DIRS = [
+  {name:"arriba", arrow:"↑", btns:[12]}, {name:"arriba-derecha", arrow:"↗", btns:[12,15]},
+  {name:"derecha", arrow:"→", btns:[15]}, {name:"abajo-derecha", arrow:"↘", btns:[13,15]},
+  {name:"abajo", arrow:"↓", btns:[13]}, {name:"abajo-izquierda", arrow:"↙", btns:[13,14]},
+  {name:"izquierda", arrow:"←", btns:[14]}, {name:"arriba-izquierda", arrow:"↖", btns:[12,14]}
+];
+function hatDirection(pad){
+  if (state.hatAxis == null) return null;
+  const v = pad.axes[state.hatAxis];
+  if (v == null || v > 1.01 || v < -1.01) return null; // centrada: marca ~3.29
+  const idx = Math.max(0, Math.min(7, Math.round((v + 1) * 3.5)));
+  return HAT_DIRS[idx];
 }
 function axisConfigKey(pad){ return "padscope-ejes-" + pad.id; }
 function saveAxisConfig(pad){
   try{
     localStorage.setItem(axisConfigKey(pad), JSON.stringify({
-      map: state.axisMap, invert: state.axisInvert, center: state.axisCenter
+      map: state.axisMap, invert: state.axisInvert, center: state.axisCenter, hat: state.hatAxis
     }));
   }catch(e){}
 }
@@ -292,6 +305,10 @@ function loadAxisConfig(pad){
         state.axisInvert[role] = !!(saved.invert && saved.invert[role]);
       }
       if (saved.center) state.axisCenter = saved.center;
+      if (Number.isInteger(saved.hat) && saved.hat >= 0 && saved.hat < pad.axes.length &&
+          !Object.values(state.axisMap).includes(saved.hat)) state.hatAxis = saved.hat;
+      state.calSaved = Object.keys(state.axisCenter).length > 0 ||
+        JSON.stringify(state.axisMap) !== JSON.stringify({lx:0,ly:1,rx:2,ry:3});
     }
   }catch(e){}
 }
@@ -332,10 +349,16 @@ function startCalibration(){
 function finishCalPhase(pad){
   const cal = state.cal, phase = CAL_PHASES[cal.phase];
   const avg = cal.sum.map(s => s / Math.max(1, cal.count));
-  const ranges = cal.max.map((mx,i) => mx - (cal.min[i] ?? mx));
-  const topPair = () => ranges.map((r,i)=>[r,i]).sort((a,b)=>b[0]-a[0]).slice(0,2).map(x=>x[1]);
+  const clamp1 = v => Math.max(-1, Math.min(1, v));
+  const ranges = cal.max.map((mx,i) => clamp1(mx) - clamp1(cal.min[i] ?? mx));
+  const center0 = state.calTemp.center || [];
+  const topPair = () => ranges.map((r,i)=>[r,i])
+    .filter(([,i]) => Math.abs(center0[i] || 0) <= 1.01) // el eje «hat» de la cruceta nunca es un stick
+    .sort((a,b)=>b[0]-a[0]).slice(0,2).map(x=>x[1]);
   if (phase.id === "reposo"){
     state.calTemp.center = avg;
+    const hat = avg.findIndex(v => v > 1.01);
+    if (hat >= 0) state.calTemp.hat = hat;
   } else if (phase.id === "circuloL" || phase.id === "circuloR"){
     const pair = topPair();
     if (ranges[pair[1]] < 0.4){
@@ -365,6 +388,8 @@ function finishCalPhase(pad){
     state.axisInvert = {lx:!!t.lxInvert, ly:false, rx:!!t.rxInvert, ry:false};
     state.axisCenter = {};
     (t.center || []).forEach((c,i)=>{ state.axisCenter[i] = c; });
+    if (t.hat != null) state.hatAxis = t.hat;
+    state.calSaved = true;
     saveAxisConfig(pad);
     state.cal = null; $("calBtn").disabled = false;
     buildControls(pad);
@@ -402,7 +427,7 @@ function buildControls(pad){
   const roleOfAxis = {};
   for (const role of ["lx","ly","rx","ry"]) roleOfAxis[state.axisMap[role]] = ROLE_NAMES[role];
   $("rawAxes").innerHTML = pad.axes.map((_,i)=>
-    `<div class="bar-row"><span>${roleOfAxis[i] ? roleOfAxis[i]+" · " : "Extra · "}Eje ${i}</span><div class="bar axis"><i id="axisBar${i}"></i></div><b id="axisVal${i}">0.00</b></div>`).join("")
+    `<div class="bar-row"><span>${roleOfAxis[i] ? roleOfAxis[i]+" · " : i === state.hatAxis ? "Cruceta (hat) · " : "Extra · "}Eje ${i}</span><div class="bar axis"><i id="axisBar${i}"></i></div><b id="axisVal${i}">0.00</b></div>`).join("")
     || '<p class="mono">Este mando no reporta ejes.</p>';
   for (const role of ["lx","ly","rx","ry"]){
     const sel = $("map" + role.toUpperCase());
@@ -411,7 +436,9 @@ function buildControls(pad){
     $("inv" + role.toUpperCase()).checked = !!state.axisInvert[role];
   }
   $("axisMapNote").textContent = "Ejes actuales: " + axisMapText() +
-    (Object.keys(state.axisCenter).length ? ", con centro calibrado." : " (sin centro calibrado).");
+    (Object.keys(state.axisCenter).length ? ", con centro calibrado." : " (sin centro calibrado).") +
+    (state.calSaved ? " Calibración guardada para este mando ✓." : " Sin calibración guardada: si un stick anda raro, hacé la guiada.") +
+    (state.hatAxis != null ? ` Cruceta tipo «hat» en el Eje ${state.hatAxis}.` : "");
 }
 function refreshSelect(){
   const pads = realPads(), sel = $("padSelect");
@@ -571,8 +598,12 @@ function renderSummary(pad){
   } else items.push("<b>Drift:</b> todavía no hiciste la prueba guiada de 5 segundos.");
   items.push(`<b>Ejes:</b> ${axisMapText()}${Object.keys(state.axisCenter).length ? ", centro calibrado" : ""}. Si un stick se va solo o solo se mueve en horizontal, hacé la calibración guiada.`);
   items.push(`<b>Vibración:</b> ${state.vibTried ? "probada ("+state.vibTried+") — confirmá vos si la sentiste" : "todavía no probada"}.`);
-  const extraAxes = pad.axes.map((v,i)=>[v,i]).filter(([v,i])=>Math.abs(v)>1.01 && !Object.values(state.axisMap).includes(i));
-  if (extraAxes.length) items.push(`<b>Eje extra fuera de rango:</b> ${extraAxes.map(([v,i])=>`Eje ${i} marca ${v.toFixed(2)}`).join(", ")}. No es un stick ni una falla: suele ser la cruceta tipo «hat» u otro sensor, y no se calibra.`);
+  if (state.hatAxis != null){
+    const dpadTested = [12,13,14,15].filter(i=>state.tested.has(i)).length;
+    items.push(`<b>Cruceta:</b> tu mando la reporta como eje «hat» (Eje ${state.hatAxis}), no como botones. PadScope la decodifica: direcciones probadas ${dpadTested} de 4. En reposo marca ~3.29, eso es normal.`);
+  }
+  const extraAxes = pad.axes.map((v,i)=>[v,i]).filter(([v,i])=>Math.abs(v)>1.01 && i !== state.hatAxis && !Object.values(state.axisMap).includes(i));
+  if (extraAxes.length) items.push(`<b>Eje extra fuera de rango:</b> ${extraAxes.map(([v,i])=>`Eje ${i} marca ${v.toFixed(2)}`).join(", ")}. No es un stick ni una falla: es un sensor extra del mando, y no se calibra.`);
   if (state.demo) items.push("<b>Modo demo:</b> estos datos son simulados, no de un mando real.");
   $("summary").innerHTML = "<ul class='clean'>" + items.map(i=>`<li>${i}</li>`).join("") + "</ul>";
 }
@@ -594,6 +625,7 @@ function buildReport(pad){
     lines.push(`- ${AXIS_NAMES[i]||("Eje "+i)}: recorrido ${((state.axisMin[i]??0)).toFixed(2)} a ${((state.axisMax[i]??0)).toFixed(2)}`);
   });
   lines.push(`Ejes asignados: ${axisMapText()}${Object.keys(state.axisCenter).length ? " (centro calibrado)" : ""}.`);
+  if (state.hatAxis != null) lines.push(`Cruceta: eje «hat» en el Eje ${state.hatAxis} (en reposo marca ~3.29, normal).`);
   if (state.lastDrift) lines.push(`Drift: izquierdo promedio ${state.lastDrift.left.avg.toFixed(3)} máx ${state.lastDrift.left.max.toFixed(3)} · derecho promedio ${state.lastDrift.right.avg.toFixed(3)} máx ${state.lastDrift.right.max.toFixed(3)}`);
   else lines.push("Drift: prueba guiada no realizada.");
   lines.push(`Vibración: ${state.vibTried ? "probada ("+state.vibTried+")" : "no probada"}.`);
@@ -667,6 +699,26 @@ function loop(){
   $("ltBar").style.width = (lt*100)+"%"; $("ltVal").textContent = Math.round(lt*100)+"%";
   $("rtBar").style.width = (rt*100)+"%"; $("rtVal").textContent = Math.round(rt*100)+"%";
 
+  if (!state.demo){
+    const hat = pad.axes.findIndex((v,i)=> v > 1.01 && !Object.values(state.axisMap).includes(i));
+    if (hat >= 0 && hat !== state.hatAxis){
+      state.hatAxis = hat; saveAxisConfig(pad); buildControls(pad);
+      log(`Cruceta tipo «hat» detectada en el Eje ${hat}: la decodifico como cruceta.`);
+    }
+  }
+  const hatDir = hatDirection(pad);
+  if ((hatDir && hatDir.name) !== (state.hatDir && state.hatDir.name)){
+    if (hatDir) log(`Cruceta ${hatDir.arrow} ${hatDir.name}.`);
+    state.hatDir = hatDir;
+  }
+  if (hatDir){
+    for (const bi of hatDir.btns){
+      state.tested.add(bi);
+      const chip = $("chip"+bi), raw = $("raw"+bi);
+      if (chip){ chip.classList.add("on","tested"); }
+      if (raw){ raw.classList.add("on"); raw.querySelector(".tick").textContent = "✓ probado (cruceta hat)"; }
+    }
+  }
   pad.axes.forEach((v,i)=>{
     state.axisMin[i] = Math.min(state.axisMin[i] ?? v, v);
     state.axisMax[i] = Math.max(state.axisMax[i] ?? v, v);
@@ -676,7 +728,7 @@ function loop(){
       bar.style.width = pct+"%";
       bar.style.left = v < 0 ? (50-pct)+"%" : "50%";
     }
-    if (val) val.textContent = v.toFixed(2) + (Math.abs(v) > 1.01 ? " ⚠" : "");
+    if (val) val.textContent = i === state.hatAxis ? (hatDir ? hatDir.arrow + " " + hatDir.name : "centrada") : v.toFixed(2) + (Math.abs(v) > 1.01 ? " ⚠" : "");
   });
   if (state.cal) sampleCalibration(pad);
   const lx = axisValue(pad,"lx"), ly = axisValue(pad,"ly"), rx = axisValue(pad,"rx"), ry = axisValue(pad,"ry");
