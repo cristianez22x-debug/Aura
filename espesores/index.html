@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>Control de espesores — micrones</title>
+<style>
+:root{--bg:#0b1220;--card:#16213a;--card2:#1d2b4d;--txt:#f2f6ff;--mut:#a9b8d8;--acc:#ffb300;--ok:#16c784;--bad:#ff4757;--line:#2b3d66}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);padding:14px 14px 40px;max-width:560px;margin-inline:auto}
+h1{font-size:26px;margin:4px 0 2px}
+.sub{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+label{font-size:13px;color:var(--mut);display:block;margin-bottom:6px;font-weight:600;letter-spacing:.02em}
+input[type=text],input[type=number]{width:100%;font-size:18px;padding:13px;border-radius:12px;border:2px solid var(--line);background:#0e1830;color:var(--txt)}
+input:focus{outline:none;border-color:var(--acc)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.display{font-size:56px;font-weight:800;text-align:center;padding:10px 4px 2px;font-variant-numeric:tabular-nums;min-height:84px}
+.unit{text-align:center;color:var(--mut);margin-bottom:10px;font-size:15px}
+.verdict{text-align:center;font-size:20px;font-weight:800;padding:14px;border-radius:14px;margin:10px 0;background:#0e1830;color:var(--mut);border:2px solid var(--line)}
+.verdict.ok{background:var(--ok);color:#04240f;border-color:var(--ok)}
+.verdict.bad{background:var(--bad);color:#2b0208;border-color:var(--bad)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.pad button{font-size:30px;font-weight:700;padding:18px 0;border-radius:16px;border:2px solid var(--line);background:var(--card2);color:var(--txt);cursor:pointer}
+.pad button:active{background:var(--acc);color:#201500}
+.big{width:100%;font-size:22px;font-weight:800;padding:18px;border:none;border-radius:16px;background:var(--acc);color:#201500;cursor:pointer;margin-top:12px}
+.big:active{filter:brightness(1.15)}
+.btn{font-size:16px;font-weight:700;padding:14px 10px;border-radius:14px;border:2px solid var(--line);background:var(--card2);color:var(--txt);cursor:pointer;width:100%}
+.btn:active{background:var(--acc);color:#201500}
+.btn.sel{background:var(--acc);color:#201500;border-color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}
+.stat{background:#0e1830;border:1px solid var(--line);border-radius:14px;padding:12px 4px}
+.stat b{font-size:22px;display:block;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--mut)}
+canvas{width:100%;height:200px;display:block;background:#0e1830;border:1px solid var(--line);border-radius:14px}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.dot{width:16px;height:16px;border-radius:50%;flex:none}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+.hist .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.hist .m{color:var(--mut);font-size:13px;flex:1}
+.del{background:none;border:2px solid var(--line);color:var(--mut);border-radius:10px;font-size:16px;padding:8px 12px;cursor:pointer}
+.demoTag{display:none;background:#7a4d00;color:#ffe1a3;font-weight:800;text-align:center;padding:10px;border-radius:12px;margin-bottom:12px}
+.demoTag.on{display:block}
+.note{color:var(--mut);font-size:13px;line-height:1.5}
+h2{font-size:18px;margin:0 0 12px}
+footer{color:var(--mut);font-size:12px;text-align:center;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>📏 Control de espesores</h1>
+<p class="sub">Registro de láminas en micrones (µm) · v1</p>
+<div class="demoTag" id="demoTag">⚠️ MODO DEMO — medidas simuladas, no reales</div>
+
+<div class="card">
+  <div class="row">
+    <div><label for="nominal">Espesor nominal (µm) — editable</label><input id="nominal" type="number" inputmode="decimal" step="any"></div>
+    <div><label for="tol">Tolerancia ± (µm) — editable</label><input id="tol" type="number" inputmode="decimal" step="any"></div>
+  </div>
+  <p class="note" id="rangeNote"></p>
+  <div style="margin-top:10px"><label for="lote">Rollo / lote / turno (opcional)</label><input id="lote" type="text" placeholder="Ej.: Rollo 12 · Turno noche"></div>
+</div>
+
+<div class="card">
+  <div class="display" id="display">—</div>
+  <div class="unit">micrones (µm)</div>
+  <div class="verdict" id="verdict">Cargá una medida</div>
+  <div class="pad" id="pad"></div>
+  <button class="big" id="save">✔ GUARDAR MEDIDA</button>
+</div>
+
+<div class="card">
+  <h2>Estadísticas</h2>
+  <div class="stats">
+    <div class="stat"><b id="sN">0</b><span>medidas</span></div>
+    <div class="stat"><b id="sAvg">—</b><span>promedio µm</span></div>
+    <div class="stat"><b id="sSd">—</b><span>desvío µm</span></div>
+    <div class="stat"><b id="sMin">—</b><span>mínimo µm</span></div>
+    <div class="stat"><b id="sMax">—</b><span>máximo µm</span></div>
+    <div class="stat"><b id="sOut">—</b><span>% fuera tol.</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Gráfico (bandas de tolerancia)</h2>
+  <canvas id="chart" width="1000" height="400"></canvas>
+</div>
+
+<div class="card">
+  <div class="row">
+    <button class="btn" id="csv">⬇ Exportar CSV (Excel)</button>
+    <button class="btn" id="demoBtn">▶ Probar demo</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button class="btn" id="clearDemo" style="display:none">Salir de la demo</button>
+    <button class="btn" id="wipe">🗑 Borrar todo</button>
+  </div>
+  <p class="note">Las medidas reales quedan guardadas en este navegador (localStorage), en este celular. Exportá el CSV para respaldarlas o pasarlas. La demo usa datos simulados y no toca tus medidas reales.</p>
+</div>
+
+<div class="card">
+  <h2>Historial</h2>
+  <ul class="hist" id="hist"></ul>
+  <p class="note" id="empty">Todavía no hay medidas. Medí con el micrómetro, cargá el número y tocá GUARDAR.</p>
+</div>
+
+<footer>Control de espesores v1 · pensado para cargar con una mano en planta</footer>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const KEY="espesores-v1", CFG="espesores-cfg-v1";
+let cfg=JSON.parse(localStorage.getItem(CFG)||"null")||{nominal:100,tol:10,lote:""};
+let real=JSON.parse(localStorage.getItem(KEY)||"[]");
+let demo=null; // null = datos reales; array = demo simulada
+let entry="";
+const data=()=>demo!==null?demo:real;
+$("nominal").value=cfg.nominal; $("tol").value=cfg.tol; $("lote").value=cfg.lote||"";
+function saveCfg(){cfg={nominal:parseFloat($("nominal").value)||0,tol:Math.abs(parseFloat($("tol").value)||0),lote:$("lote").value.trim()};localStorage.setItem(CFG,JSON.stringify(cfg));render();}
+["nominal","tol","lote"].forEach(id=>$(id).addEventListener("input",saveCfg));
+const pad=$("pad");
+["7","8","9","4","5","6","1","2","3","C","0","⌫"].forEach(k=>{
+  const b=document.createElement("button");b.textContent=k;b.type="button";
+  b.onclick=()=>{ if(k==="C")entry=""; else if(k==="⌫")entry=entry.slice(0,-1); else if(entry.replace("-","").length<7)entry+=k; renderEntry(); };
+  pad.appendChild(b);
+});
+function val(){return entry===""?null:parseFloat(entry);}
+function inTol(v){return v>=cfg.nominal-cfg.tol&&v<=cfg.nominal+cfg.tol;}
+function renderEntry(){
+  const v=val();
+  $("display").textContent=entry===""?"—":entry;
+  const vd=$("verdict");
+  if(v===null||isNaN(v)){vd.className="verdict";vd.textContent="Cargá una medida";}
+  else if(inTol(v)){vd.className="verdict ok";vd.textContent="✔ DENTRO de tolerancia";}
+  else{vd.className="verdict bad";vd.textContent="✖ FUERA de tolerancia ("+(v<cfg.nominal?"bajo":"alto")+")";}
+}
+$("save").onclick=()=>{
+  const v=val(); if(v===null||isNaN(v)){alert("Primero cargá la medida en micrones.");return;}
+  const rec={v:v,t:new Date().toISOString(),lote:cfg.lote,ok:inTol(v)};
+  if(demo!==null)demo.push(rec); else{real.push(rec);localStorage.setItem(KEY,JSON.stringify(real));}
+  entry=""; if(navigator.vibrate)navigator.vibrate(rec.ok?40:[80,60,80]);
+  render();
+};
+function fmt(n,d){return n===null||isNaN(n)?"—":n.toFixed(d===undefined?1:d).replace(".",",");}
+function render(){
+  $("rangeNote").textContent="Aceptado: de "+fmt(cfg.nominal-cfg.tol)+" a "+fmt(cfg.nominal+cfg.tol)+" µm. Cambiá nominal y tolerancia según la lámina que controles.";
+  renderEntry();
+  const d=data(), vs=d.map(r=>r.v), n=vs.length;
+  const avg=n?vs.reduce((a,b)=>a+b,0)/n:null;
+  const sd=n>1?Math.sqrt(vs.reduce((a,b)=>a+(b-avg)**2,0)/(n-1)):null;
+  const out=n?d.filter(r=>!inTol(r.v)).length/n*100:null;
+  $("sN").textContent=n; $("sAvg").textContent=fmt(avg); $("sSd").textContent=fmt(sd);
+  $("sMin").textContent=n?fmt(Math.min(...vs)):"—"; $("sMax").textContent=n?fmt(Math.max(...vs)):"—";
+  $("sOut").textContent=out===null?"—":fmt(out,0)+"%";
+  $("empty").style.display=n?"none":"block";
+  const hist=$("hist"); hist.innerHTML="";
+  [...d].reverse().forEach((r,ri)=>{
+    const i=d.length-1-ri, li=document.createElement("li");
+    const when=new Date(r.t).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+    li.innerHTML='<span class="dot '+(inTol(r.v)?"ok":"bad")+'"></span><span class="v">'+fmt(r.v)+' µm</span><span class="m">'+when+(r.lote?" · "+r.lote.replace(/</g,"&lt;"):"")+(demo!==null?" · DEMO":"")+'</span>';
+    const del=document.createElement("button");del.className="del";del.textContent="✕";del.title="Borrar esta medida";
+    del.onclick=()=>{ if(confirm("¿Borrar la medida de "+fmt(r.v)+" µm?")){ d.splice(i,1); if(demo===null)localStorage.setItem(KEY,JSON.stringify(real)); render(); } };
+    li.appendChild(del); hist.appendChild(li);
+  });
+  draw(d);
+}
+function draw(d){
+  const c=$("chart"),x=c.getContext("2d"),W=c.width,H=c.height;
+  x.clearRect(0,0,W,H);
+  const lo=cfg.nominal-cfg.tol,hi=cfg.nominal+cfg.tol;
+  let mn=Math.min(lo,...d.map(r=>r.v)),mx=Math.max(hi,...d.map(r=>r.v));
+  const padY=(mx-mn)*0.15||1; mn-=padY; mx+=padY;
+  const Y=v=>H-30-((v-mn)/(mx-mn))*(H-60);
+  x.fillStyle="rgba(22,199,132,.18)";x.fillRect(50,Y(hi),W-70,Y(lo)-Y(hi));
+  x.strokeStyle="#16c784";x.lineWidth=2;
+  [hi,lo].forEach(v=>{x.beginPath();x.moveTo(50,Y(v));x.lineTo(W-20,Y(v));x.stroke();});
+  x.strokeStyle="#ffb300";x.setLineDash([8,8]);x.beginPath();x.moveTo(50,Y(cfg.nominal));x.lineTo(W-20,Y(cfg.nominal));x.stroke();x.setLineDash([]);
+  x.fillStyle="#a9b8d8";x.font="24px system-ui";
+  x.fillText(fmt(hi,0),4,Y(hi)+8);x.fillText(fmt(lo,0),4,Y(lo)+8);
+  if(!d.length){x.fillStyle="#a9b8d8";x.font="28px system-ui";x.fillText("Sin medidas todavía",W/2-130,H/2);return;}
+  const X=i=>60+(d.length===1?(W-100)/2:i*(W-100)/(d.length-1));
+  x.strokeStyle="#7aa2ff";x.lineWidth=3;x.beginPath();
+  d.forEach((r,i)=>i?x.lineTo(X(i),Y(r.v)):x.moveTo(X(i),Y(r.v)));x.stroke();
+  d.forEach((r,i)=>{x.fillStyle=inTol(r.v)?"#16c784":"#ff4757";x.beginPath();x.arc(X(i),Y(r.v),9,0,7);x.fill();});
+}
+$("csv").onclick=()=>{
+  const d=data(); if(!d.length){alert("No hay medidas para exportar.");return;}
+  const rows=[["fecha_hora","espesor_um","nominal_um","tolerancia_um","dentro_tolerancia","rollo_lote_turno","origen"]];
+  d.forEach(r=>rows.push([r.t,String(r.v).replace(".",","),cfg.nominal,cfg.tol,inTol(r.v)?"SI":"NO",'"'+(r.lote||"").replace(/"/g,'""')+'"',demo!==null?"DEMO_SIMULADA":"REAL"]));
+  const blob=new Blob(["\ufeff"+rows.map(r=>r.join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="espesores-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);
+};
+$("demoBtn").onclick=()=>{
+  demo=[];const now=Date.now();
+  for(let i=0;i<18;i++){const drift=Math.sin(i/4)*cfg.tol*0.5;const v=Math.round(cfg.nominal+drift+(Math.random()-0.5)*cfg.tol*1.1);
+    demo.push({v:v,t:new Date(now-(18-i)*20*60000).toISOString(),lote:"DEMO simulada",ok:inTol(v)});}
+  $("demoTag").classList.add("on");$("clearDemo").style.display="block";$("demoBtn").classList.add("sel");render();
+  window.scrollTo({top:0,behavior:"smooth"});
+};
+$("clearDemo").onclick=()=>{demo=null;$("demoTag").classList.remove("on");$("clearDemo").style.display="none";$("demoBtn").classList.remove("sel");render();};
+$("wipe").onclick=()=>{
+  if(demo!==null){demo=[];render();return;}
+  if(real.length&&confirm("¿Borrar TODAS las medidas reales guardadas en este celular? Exportá el CSV antes si las necesitás.")){
+    real=[];localStorage.setItem(KEY,"[]");render();}
+};
+render();
+</script>
+</body>
+</html>
