@@ -51,7 +51,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin-top:8px}
 </head>
 <body>
 <h1>📏 Control de espesores</h1>
-<p class="sub">Registro de láminas en micrones (µm) · v2 · rango 17–200 µm</p>
+<p class="sub">Registro de láminas en micrones (µm) · v3 · rango 17–200 µm</p>
 <div class="demoTag" id="demoTag">⚠️ MODO DEMO — medidas simuladas, no reales</div>
 
 <div class="card">
@@ -98,7 +98,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin-top:8px}
     <button class="btn" id="clearDemo" style="display:none">Salir de la demo</button>
     <button class="btn" id="wipe">🗑 Borrar todo</button>
   </div>
-  <p class="note">Las medidas reales quedan guardadas en este navegador (localStorage), en este celular. Exportá el CSV para respaldarlas o pasarlas. La demo usa datos simulados y no toca tus medidas reales.</p>
+  <p class="note">Si en el futuro conectás el transmisor Bluetooth U-WAVE en modo teclado, la medida se tipea sola y con Enter se guarda. Las medidas reales quedan guardadas en este navegador (localStorage), en este celular. Exportá el CSV para respaldarlas o pasarlas. La demo usa datos simulados y no toca tus medidas reales.</p>
 </div>
 
 <div class="card">
@@ -107,7 +107,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin-top:8px}
   <p class="note" id="empty">Todavía no hay medidas. Medí con el micrómetro, cargá el número y tocá GUARDAR.</p>
 </div>
 
-<footer>Control de espesores v2 · pensado para cargar con una mano en planta</footer>
+<footer>Control de espesores v3 · pensado para cargar con una mano en planta</footer>
 
 <script>
 "use strict";
@@ -211,6 +211,13 @@ $("wipe").onclick=()=>{
 [17,50,100,200].forEach(n=>{const b=document.createElement("button");b.className="btn preset";b.textContent=n+" µm";b.onclick=()=>{$("nominal").value=n;saveCfg();};$("presets").appendChild(b);});
 function markPresets(){document.querySelectorAll(".preset").forEach(b=>b.classList.toggle("sel",parseFloat(b.textContent)===cfg.nominal));}
 const _render=render;render=function(){_render();markPresets();};
+document.addEventListener("keydown",e=>{
+  if(/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if(/^[0-9]$/.test(e.key)){if(entry.length<7)entry+=e.key;renderEntry();}
+  else if(e.key==="Backspace"){entry=entry.slice(0,-1);renderEntry();}
+  else if(e.key==="Enter"){$("save").click();}
+  else if(e.key==="."||e.key===","){/* medidas enteras en micrones */}
+});
 render();
 </script>
 </body>
