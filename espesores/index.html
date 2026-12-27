@@ -51,14 +51,15 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin-top:8px}
 </head>
 <body>
 <h1>📏 Control de espesores</h1>
-<p class="sub">Registro de láminas en micrones (µm) · v1</p>
+<p class="sub">Registro de láminas en micrones (µm) · v2 · rango 17–200 µm</p>
 <div class="demoTag" id="demoTag">⚠️ MODO DEMO — medidas simuladas, no reales</div>
 
 <div class="card">
   <div class="row">
-    <div><label for="nominal">Espesor nominal (µm) — editable</label><input id="nominal" type="number" inputmode="decimal" step="any"></div>
+    <div><label for="nominal">Espesor nominal (µm) — entre 17 y 200, editable</label><input id="nominal" type="number" inputmode="decimal" step="any" min="17" max="200"></div>
     <div><label for="tol">Tolerancia ± (µm) — editable</label><input id="tol" type="number" inputmode="decimal" step="any"></div>
   </div>
+  <div class="row" style="grid-template-columns:repeat(4,1fr);margin-top:10px" id="presets"></div>
   <p class="note" id="rangeNote"></p>
   <div style="margin-top:10px"><label for="lote">Rollo / lote / turno (opcional)</label><input id="lote" type="text" placeholder="Ej.: Rollo 12 · Turno noche"></div>
 </div>
@@ -106,7 +107,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin-top:8px}
   <p class="note" id="empty">Todavía no hay medidas. Medí con el micrómetro, cargá el número y tocá GUARDAR.</p>
 </div>
 
-<footer>Control de espesores v1 · pensado para cargar con una mano en planta</footer>
+<footer>Control de espesores v2 · pensado para cargar con una mano en planta</footer>
 
 <script>
 "use strict";
@@ -118,7 +119,7 @@ let demo=null; // null = datos reales; array = demo simulada
 let entry="";
 const data=()=>demo!==null?demo:real;
 $("nominal").value=cfg.nominal; $("tol").value=cfg.tol; $("lote").value=cfg.lote||"";
-function saveCfg(){cfg={nominal:parseFloat($("nominal").value)||0,tol:Math.abs(parseFloat($("tol").value)||0),lote:$("lote").value.trim()};localStorage.setItem(CFG,JSON.stringify(cfg));render();}
+function saveCfg(){let nom=parseFloat($("nominal").value);if(isNaN(nom))nom=100;nom=Math.min(200,Math.max(17,nom));cfg={nominal:nom,tol:Math.abs(parseFloat($("tol").value)||0),lote:$("lote").value.trim()};localStorage.setItem(CFG,JSON.stringify(cfg));render();}
 ["nominal","tol","lote"].forEach(id=>$(id).addEventListener("input",saveCfg));
 const pad=$("pad");
 ["7","8","9","4","5","6","1","2","3","C","0","⌫"].forEach(k=>{
@@ -133,6 +134,7 @@ function renderEntry(){
   $("display").textContent=entry===""?"—":entry;
   const vd=$("verdict");
   if(v===null||isNaN(v)){vd.className="verdict";vd.textContent="Cargá una medida";}
+  else if(v<1||v>500){vd.className="verdict bad";vd.textContent="⚠ Revisá: fuera del rango 17–200 µm";}
   else if(inTol(v)){vd.className="verdict ok";vd.textContent="✔ DENTRO de tolerancia";}
   else{vd.className="verdict bad";vd.textContent="✖ FUERA de tolerancia ("+(v<cfg.nominal?"bajo":"alto")+")";}
 }
@@ -206,6 +208,9 @@ $("wipe").onclick=()=>{
   if(real.length&&confirm("¿Borrar TODAS las medidas reales guardadas en este celular? Exportá el CSV antes si las necesitás.")){
     real=[];localStorage.setItem(KEY,"[]");render();}
 };
+[17,50,100,200].forEach(n=>{const b=document.createElement("button");b.className="btn preset";b.textContent=n+" µm";b.onclick=()=>{$("nominal").value=n;saveCfg();};$("presets").appendChild(b);});
+function markPresets(){document.querySelectorAll(".preset").forEach(b=>b.classList.toggle("sel",parseFloat(b.textContent)===cfg.nominal));}
+const _render=render;render=function(){_render();markPresets();};
 render();
 </script>
 </body>
